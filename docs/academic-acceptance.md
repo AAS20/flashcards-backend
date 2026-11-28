@@ -12,3 +12,6 @@
 | GitHub Actions, Pages, GHCR | NOT VERIFIED | Проверка проводится на опубликованной версии. |
 
 [Установка и запуск](../README.md) · [Курсовой отчёт](coursework-report.md)
+
+Для повторной проверки OpenAPI выполните `./dev --preset release openapi`
+и `./dev --preset release test --name openapi-consistency --full`.
