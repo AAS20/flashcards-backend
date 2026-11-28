@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Use the same CMake configurations from the terminal, CI, and an IDE."""
+import argparse
+from pathlib import Path
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
+
+from development import Build, DevError, PRESETS
+from dev_quality import SUITES, documentation, format_sources, lint, metrics, package
+
+
+def positive(value):
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("expected a positive number")
+    return number
+
+
+def configure_parser():
+    common = argparse.ArgumentParser(add_help=False, argument_default=argparse.SUPPRESS)
+    common.add_argument("--preset", choices=PRESETS)
+    common.add_argument("--jobs", type=positive)
+    common.add_argument("--verbose", action="store_true")
+    common.add_argument("--dry-run", action="store_true")
+
+    parser = argparse.ArgumentParser(description=__doc__, parents=[common])
+    commands = parser.add_subparsers(dest="command", required=True)
+    simple = {
+        "doctor": "Check tools and probe the selected toolchain",
+        "configure": "Configure the selected CMake preset",
+        "build": "Build the project incrementally",
+        "rebuild": "Clean and rebuild project outputs",
+        "clean": "Clean CMake outputs",
+        "test": "Run or list CTest checks",
+        "run": "Start the backend",
+        "debug": "Start the backend under GDB",
+        "ide": "Prepare compilation database and executable",
+        "openapi": "Generate the OpenAPI document",
+        "sanitize": "Run a separate sanitizer configuration",
+        "install": "Build and install selected components",
+        "package": "Archive the committed source tree",
+        "docker": "Manage the development image or container",
+        "benchmark": "Measure a clean and a no-change build",
+        "format": "Format C++ sources",
+        "lint": "Analyze C++ sources with clang-tidy",
+        "metrics": "Summarize source readability metrics",
+        "quality": "Check formatting and run static analysis",
+        "docs": "Build Doxygen documentation",
+        "acceptance": "Run the full local acceptance suite",
+    }
+    sub = {name: commands.add_parser(name, parents=[common], help=help_text)
+           for name, help_text in simple.items()}
+    for name in ("configure", "build", "rebuild", "ide", "acceptance"):
+        sub[name].add_argument("-D", dest="define", action="append", default=[])
+    for name in ("build", "rebuild"):
+        sub[name].add_argument("--target")
+    for name in ("run", "debug"):
+        sub[name].add_argument("arguments", nargs=argparse.REMAINDER)
+    test_arguments(sub["test"])
+    sub["sanitize"].add_argument("type", choices=("asan", "ubsan", "tsan"))
+    test_arguments(sub["sanitize"])
+    sub["install"].add_argument("--prefix", type=Path)
+    sub["install"].add_argument("--component", choices=("runtime", "development"))
+    sub["package"].add_argument("--output", type=Path)
+    sub["format"].add_argument("--check", action="store_true")
+    sub["format"].add_argument("--changed", action="store_true")
+    sub["lint"].add_argument("--changed", action="store_true")
+    sub["lint"].add_argument("--suite", choices=SUITES)
+    sub["lint"].add_argument("--engine", choices=("clang", "gcc"), default="clang")
+    sub["docker"].add_argument("operation", choices=("build", "run", "test", "stop"))
+    sub["docker"].add_argument("--image", default="flashcards-backend:dev")
+    sub["docker"].add_argument("--port", type=positive, default=8081)
+    return parser
+
+
+def test_arguments(parser):
+    mode = parser.add_mutually_exclusive_group()
+    for name in ("full", "failed", "list", "resume"):
+        mode.add_argument(f"--{name}", action="store_true")
+    parser.add_argument("--suite")
+    parser.add_argument("--name")
+    parser.add_argument("--repeat", type=positive)
+
+
+def docker(build):
+    options = build.options
+    tool = build.tool("DOCKER", "docker")
+    name = "flashcards-dev"
+    if options.operation == "build":
+        build.run(tool, "build", "--tag", options.image, ".")
+    elif options.operation == "test":
+        build.run(tool, "build", "--target", "checks", ".")
+    elif options.operation == "run":
+        if options.port > 65535:
+            raise DevError("Container host port must be within 1–65535.")
+        build.run(tool, "run", "--rm", "--detach", "--name", name,
+                  "--label", "org.flashcards.role=development", "--publish", f"127.0.0.1:{options.port}:8080",
+                  "--mount", "source=flashcards-dev-data,target=/data", options.image)
+    elif options.operation == "stop":
+        label = build.run(tool, "inspect", "--format", '{{ index .Config.Labels "org.flashcards.role" }}',
+                          name, capture=True)
+        if not options.dry_run and label.strip() != "development":
+            raise DevError(f"{name} is not managed by the Flashcards development CLI.")
+        build.run(tool, "stop", name)
+
+
+def launch(build, *, debugger=False):
+    build.build("flashcards-server")
+    executable = build.directory / "flashcards-server"
+    arguments = build.options.arguments
+    if arguments[:1] == ["--"]:
+        arguments = arguments[1:]
+    if debugger:
+        build.run(build.tool("GDB", "gdb"), "--args", executable, *arguments)
+    else:
+        build.run(executable, *arguments)
+
+
+def quality(build):
+    build.options.check = True
+    build.options.changed = False
+    build.options.suite = "backend"
+    build.options.engine = "gcc"
+    format_sources(build)
+    lint(build)
+
+
+def acceptance(build):
+    build.build()
+    build.test(full=True)
+    build.build("generate-openapi")
+    quality(build)
+
+
+def main():
+    options = configure_parser().parse_args()
+    options.dry_run = getattr(options, "dry_run", False)
+    options.verbose = getattr(options, "verbose", False)
+    options.jobs = getattr(options, "jobs", None)
+    if options.command == "sanitize":
+        options.preset = options.type
+    build = Build(options)
+
+    def rebuild():
+        build.ensure_configured()
+        build.clean()
+        build.build(options.target, configure=False)
+
+    def ide():
+        build.build("flashcards-server")
+        print(build.directory / "compile_commands.json")
+        print(build.directory / "flashcards-server")
+
+    actions = {
+        "doctor": build.doctor, "configure": build.configure,
+        "build": lambda: build.build(options.target), "rebuild": rebuild, "clean": build.clean,
+        "test": build.test, "run": lambda: launch(build), "debug": lambda: launch(build, debugger=True),
+        "ide": ide, "openapi": lambda: build.build("generate-openapi"),
+        "sanitize": lambda: build.test(full=True), "install": build.install,
+        "package": lambda: package(build), "docker": lambda: docker(build),
+        "benchmark": build.benchmark, "format": lambda: format_sources(build),
+        "lint": lambda: lint(build), "metrics": lambda: metrics(build),
+        "quality": lambda: quality(build), "docs": lambda: documentation(build),
+        "acceptance": lambda: acceptance(build),
+    }
+    try:
+        actions[options.command]()
+        return 0
+    except (DevError, OSError) as error:
+        print(f"dev: {error}", file=sys.stderr)
+        return 1
+    except subprocess.CalledProcessError as error:
+        if error.stderr:
+            print(error.stderr, end="", file=sys.stderr)
+        return error.returncode if error.returncode > 0 else 128 - error.returncode
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

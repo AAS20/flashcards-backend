@@ -1,0 +1,22 @@
+Checks: >
+  -*,
+  bugprone-use-after-move,
+  performance-unnecessary-value-param,
+  modernize-use-nullptr,
+  readability-identifier-naming,
+  readability-braces-around-statements,
+  readability-function-size,
+  readability-function-cognitive-complexity,
+  readability-else-after-return
+CheckOptions:
+  readability-identifier-naming.ClassCase: CamelCase
+  readability-identifier-naming.StructCase: CamelCase
+  readability-identifier-naming.ConceptCase: CamelCase
+  readability-identifier-naming.FunctionCase: camelBack
+  readability-identifier-naming.FunctionIgnoredRegexp: '^(handle_contract_violation|main)$'
+  readability-identifier-naming.VariableCase: camelBack
+  readability-identifier-naming.ParameterCase: camelBack
+  readability-identifier-naming.PrivateMemberCase: camelBack
+  readability-identifier-naming.PrivateMemberPrefix: 'm_'
+  readability-function-size.LineThreshold: 70
+  readability-function-cognitive-complexity.Threshold: 25

@@ -1,0 +1,68 @@
+BasedOnStyle: WebKit
+Language: Cpp
+Standard: Latest
+AllowShortEnumsOnASingleLine: false
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 120
+PointerAlignment: Right
+ReferenceAlignment: Right
+NamespaceIndentation: None
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterClass: true
+  AfterStruct: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterEnum: true
+  AfterControlStatement: Always
+  BeforeElse: true
+  BeforeCatch: true
+  BeforeLambdaBody: true
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+InsertBraces: false
+SpaceAfterTemplateKeyword: false
+InsertNewlineAtEOF: true
+SortIncludes: Never
+BreakTemplateDeclarations: Yes
+BreakBeforeBinaryOperators: None
+AlignOperands: Align
+AlignAfterOpenBracket: false
+AlignConsecutiveDeclarations: Consecutive
+AlignConsecutiveAssignments: Consecutive
+BreakAfterOpenBracketFunction: true
+BreakBeforeCloseBracketFunction: true
+BreakAfterOpenBracketIf: true
+BreakBeforeCloseBracketIf: true
+BreakAfterOpenBracketLoop: true
+BreakBeforeCloseBracketLoop: true
+BreakAfterOpenBracketSwitch: true
+BreakBeforeCloseBracketSwitch: true
+BreakAfterOpenBracketBracedList: true
+BreakBeforeCloseBracketBracedList: true
+BreakBeforeTemplateCloser: true
+AllowAllArgumentsOnNextLine: false
+AllowAllParametersOfDeclarationOnNextLine: false
+BinPackLongBracedList: false
+PackArguments:
+  BinPack: OnePerLine
+PackParameters:
+  BinPack: OnePerLine
+SpaceBeforeParens: Never
+SpacesInParens: Custom
+SpacesInParensOptions:
+  InConditionalStatements: true
+  InEmptyParentheses: false
+  Other: true
+SpacesInAngles: Always
+SpaceBeforeCpp11BracedList: false
+SpaceInEmptyBraces: Never
+AllowShortBlocksOnASingleLine: Never
+AllowShortLambdasOnASingleLine: Empty
+SkipMacroDefinitionBody: true
+BreakAfterAttributes: Always
+ReflowComments: Never
+BreakStringLiterals: false

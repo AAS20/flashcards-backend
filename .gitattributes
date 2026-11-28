@@ -1,0 +1,12 @@
+.idea export-ignore
+*.iml export-ignore
+CMakeUserPresets.json export-ignore
+.env* export-ignore
+*.key export-ignore
+*.pem export-ignore
+*.db* export-ignore
+*.sqlite* export-ignore
+*.gcm export-ignore
+*.pcm export-ignore
+*.zip export-ignore
+*.tar.gz export-ignore

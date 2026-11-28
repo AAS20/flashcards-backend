@@ -1,0 +1,9 @@
+/build/
+/uploads/
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+__pycache__/
+/CMakeUserPresets.json
+/cmake-build-*/

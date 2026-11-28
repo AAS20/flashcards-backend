@@ -1,0 +1,50 @@
+module;
+#include <meta>
+#include <utility>
+
+export module format.examples;
+
+#define APPLY( value ) \
+    consume(value)
+#define OBJECT_LIKE ( 41 )
+
+struct Example
+{
+    template< typename Request >
+    typename Request::result_type send( Request request ) const;
+};
+
+template< typename T >
+T inspect( T value ) pre( value > 0 ) post( result : result > 0 )
+{
+    static_assert( sizeof( T ) > 0 );
+    contract_assert( value > 0 );
+    return static_cast< T >( value );
+}
+
+[[= Marker{}]]
+Result< Card > getCard( Id id )
+{
+    // Keep the limit unchanged: "41"
+    auto result = validate( id );
+    auto value  = std::move( result );
+    if( !value )
+    {
+        return value;
+    }
+
+    for( const auto &handler : handlers )
+    {
+        validateHandler( handler );
+    }
+
+    constexpr auto type    = type_of( member );
+    constexpr auto request = ^^Request;
+    auto          &field   = object.[:member:];
+    auto           card    = Card{ id };
+    auto           point   = Point{ x, y };
+    auto           nested  = validate( fetch( id ) );
+    auto           text    = "a  b";
+    auto           shift   = flags >> 2;
+    return repository.getCard( id );
+}

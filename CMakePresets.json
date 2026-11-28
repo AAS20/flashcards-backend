@@ -1,0 +1,251 @@
+{
+    "version": 13,
+    "cmakeMinimumRequired": {
+        "major": 4,
+        "minor": 5
+    },
+    "configurePresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/${configurePresetName}",
+            "cacheVariables": {
+                "CMAKE_EXPORT_COMPILE_COMMANDS": true,
+                "FLASHCARDS_BUILD_TESTS": true
+            }
+        },
+        {
+            "name": "debug",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {
+            "name": "release",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        },
+        {
+            "name": "relwithdebinfo",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+            }
+        },
+        {
+            "name": "asan",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "FLASHCARDS_SANITIZER": "asan"
+            }
+        },
+        {
+            "name": "ubsan",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "FLASHCARDS_SANITIZER": "ubsan"
+            }
+        },
+        {
+            "name": "tsan",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "FLASHCARDS_SANITIZER": "tsan"
+            }
+        },
+        {
+            "name": "ci",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "FLASHCARDS_BUILD_CXX26_PROBE": true
+            }
+        }
+    ],
+    "buildPresets": [
+        {
+            "name": "base-build",
+            "hidden": true
+        },
+        {
+            "name": "debug",
+            "inherits": "base-build",
+            "configurePreset": "debug"
+        },
+        {
+            "name": "release",
+            "inherits": "base-build",
+            "configurePreset": "release"
+        },
+        {
+            "name": "relwithdebinfo",
+            "inherits": "base-build",
+            "configurePreset": "relwithdebinfo"
+        },
+        {
+            "name": "asan",
+            "inherits": "base-build",
+            "configurePreset": "asan"
+        },
+        {
+            "name": "ubsan",
+            "inherits": "base-build",
+            "configurePreset": "ubsan"
+        },
+        {
+            "name": "tsan",
+            "inherits": "base-build",
+            "configurePreset": "tsan"
+        },
+        {
+            "name": "ci",
+            "inherits": "base-build",
+            "configurePreset": "ci"
+        }
+    ],
+    "testPresets": [
+        {
+            "name": "base-test",
+            "hidden": true,
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error"
+            }
+        },
+        {
+            "name": "debug",
+            "inherits": "base-test",
+            "configurePreset": "debug",
+            "output": {
+                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
+            }
+        },
+        {
+            "name": "release",
+            "inherits": "base-test",
+            "configurePreset": "release",
+            "output": {
+                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
+            }
+        },
+        {
+            "name": "relwithdebinfo",
+            "inherits": "base-test",
+            "configurePreset": "relwithdebinfo",
+            "output": {
+                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
+            }
+        },
+        {
+            "name": "asan",
+            "inherits": "base-test",
+            "configurePreset": "asan",
+            "output": {
+                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
+            }
+        },
+        {
+            "name": "ubsan",
+            "inherits": "base-test",
+            "configurePreset": "ubsan",
+            "output": {
+                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
+            }
+        },
+        {
+            "name": "tsan",
+            "inherits": "base-test",
+            "configurePreset": "tsan",
+            "output": {
+                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
+            }
+        },
+        {
+            "name": "ci",
+            "inherits": "base-test",
+            "configurePreset": "ci",
+            "output": {
+                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
+            }
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "debug-check",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "debug"
+                },
+                {
+                    "type": "build",
+                    "name": "debug"
+                },
+                {
+                    "type": "test",
+                    "name": "debug"
+                }
+            ]
+        },
+        {
+            "name": "release-check",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "release"
+                },
+                {
+                    "type": "build",
+                    "name": "release"
+                },
+                {
+                    "type": "test",
+                    "name": "release"
+                }
+            ]
+        },
+        {
+            "name": "ci",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "ci"
+                },
+                {
+                    "type": "build",
+                    "name": "ci"
+                },
+                {
+                    "type": "test",
+                    "name": "ci"
+                }
+            ]
+        },
+        {
+            "name": "acceptance",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "ci"
+                },
+                {
+                    "type": "build",
+                    "name": "ci"
+                },
+                {
+                    "type": "test",
+                    "name": "ci"
+                }
+            ]
+        }
+    ]
+}

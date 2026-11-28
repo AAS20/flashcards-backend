@@ -1,0 +1,11 @@
+PROJECT_NAME = "Flashcards C++26"
+INPUT = src libs docs/architecture.md docs/development.md
+FILE_PATTERNS = *.cpp *.cppm *.md
+EXTENSION_MAPPING = cppm=C++
+RECURSIVE = YES
+EXCLUDE_PATTERNS = */tests/* */_deps/*
+EXTRACT_ALL = NO
+GENERATE_HTML = YES
+GENERATE_LATEX = NO
+QUIET = YES
+WARN_IF_UNDOCUMENTED = NO

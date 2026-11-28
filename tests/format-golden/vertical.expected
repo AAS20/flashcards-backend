@@ -1,0 +1,71 @@
+template
+<
+    typename Catalog,
+    typename Context,
+    std::meta::info... Roots
+>
+class Registry;
+
+using Result = std::expected< std::vector< Card >, Error >;
+using Nested = std::optional< std::vector< Card > >;
+
+[[
+    = Handler< CreateCard >{},
+    = Transactional{}
+]]
+Result< Card > createCard
+(
+    const CreateCard &request,
+    Context          &context
+)
+{
+    if
+    (
+        !isValidId( request.deckId ) ||
+        request.question.empty()     ||
+        request.answer.empty()
+    )
+    {
+        return std::unexpected( Error::InvalidInput );
+    }
+
+    if
+    (
+        request.deckId < 0     &&
+        request.deckId > limit &&
+        request.answer.empty()
+    )
+    {
+        reject( request );
+    }
+
+    return repository.insertCard
+    (
+        request.deckId,
+        request.question,
+        request.answer
+    );
+}
+
+void declare
+(
+    const std::array< Id, 2 > ids,
+    Context                   &context
+);
+
+bool namedCompatibility()
+{
+    return checkCompatibilityBetweenSelectedSerializationAndPersistenceVersions
+    (
+        serialization::Version::ThePreviouslyEstablishedContract,
+        persistence::Version::TheCurrentlyConfiguredContract
+    );
+}
+
+using Complex = cqrs::Mediator
+<
+    ApplicationRequestCatalogWithCommandsAndQueries,
+    ApplicationContextWithRepositoryAndRuntimeServices,
+    ^^application::handlers,
+    ^^application::behaviors
+>;

@@ -1,0 +1,1294 @@
+{
+  "components" :
+  {
+    "parameters" :
+    {
+      "Id" :
+      {
+        "description" : "Идентификатор набора или карточки согласно пути",
+        "example" : 1,
+        "in" : "path",
+        "name" : "id",
+        "required" : true,
+        "schema" :
+        {
+          "$ref" : "#/components/schemas/PositiveInteger"
+        }
+      }
+    },
+    "requestBodies" :
+    {
+      "CardInput" :
+      {
+        "content" :
+        {
+          "application/json" :
+          {
+            "example" :
+            {
+              "answer" : "Предмет в грамматическом смысле.",
+              "question" : "Что обозначает имя существительное?"
+            },
+            "schema" :
+            {
+              "$ref" : "#/components/schemas/CardInput"
+            }
+          }
+        },
+        "required" : true
+      },
+      "DeckInput" :
+      {
+        "content" :
+        {
+          "application/json" :
+          {
+            "example" :
+            {
+              "description" : "Части речи",
+              "name" : "Русский язык"
+            },
+            "schema" :
+            {
+              "$ref" : "#/components/schemas/DeckInput"
+            }
+          }
+        },
+        "required" : true
+      }
+    },
+    "responses" :
+    {
+      "Card" :
+      {
+        "content" :
+        {
+          "application/json" :
+          {
+            "schema" :
+            {
+              "$ref" : "#/components/schemas/Card"
+            }
+          }
+        },
+        "description" : "Данные карточки"
+      },
+      "CardList" :
+      {
+        "content" :
+        {
+          "application/json" :
+          {
+            "example" : [],
+            "schema" :
+            {
+              "items" :
+              {
+                "$ref" : "#/components/schemas/Card"
+              },
+              "type" : "array"
+            }
+          }
+        },
+        "description" : "Карточки по возрастанию ID, пустой массив при отсутствии карточек в выборке"
+      },
+      "Deck" :
+      {
+        "content" :
+        {
+          "application/json" :
+          {
+            "schema" :
+            {
+              "$ref" : "#/components/schemas/Deck"
+            }
+          }
+        },
+        "description" : "Данные набора"
+      },
+      "DeckCreated" :
+      {
+        "content" :
+        {
+          "application/json" :
+          {
+            "schema" :
+            {
+              "$ref" : "#/components/schemas/Deck"
+            }
+          }
+        },
+        "description" : "Набор создан"
+      },
+      "Deleted" :
+      {
+        "description" : "Объект и все зависимые записи удалены"
+      },
+      "InternalError" :
+      {
+        "content" :
+        {
+          "application/json" :
+          {
+            "schema" :
+            {
+              "$ref" : "#/components/schemas/Error"
+            }
+          }
+        },
+        "description" : "Непредвиденная ошибка приложения"
+      },
+      "InvalidInput" :
+      {
+        "content" :
+        {
+          "application/json" :
+          {
+            "example" :
+            {
+              "code" : "invalid_input",
+              "fields" :
+              {
+                "question" : "Обязательное поле"
+              },
+              "message" : "Некорректные данные"
+            },
+            "schema" :
+            {
+              "$ref" : "#/components/schemas/Error"
+            }
+          }
+        },
+        "description" : "Некорректный JSON, тип, ID, поле или режим"
+      },
+      "NotFound" :
+      {
+        "content" :
+        {
+          "application/json" :
+          {
+            "schema" :
+            {
+              "$ref" : "#/components/schemas/Error"
+            }
+          }
+        },
+        "description" : "Набор или карточка отсутствуют"
+      },
+      "PayloadTooLarge" :
+      {
+        "description" : "Тело запроса занимает более 64 КиБ. HTTP-парсер может вернуть ответ без JSON."
+      },
+      "Unavailable" :
+      {
+        "content" :
+        {
+          "application/json" :
+          {
+            "schema" :
+            {
+              "$ref" : "#/components/schemas/Error"
+            }
+          }
+        },
+        "description" : "База данных временно недоступна"
+      },
+      "UnsupportedMediaType" :
+      {
+        "content" :
+        {
+          "application/json" :
+          {
+            "schema" :
+            {
+              "$ref" : "#/components/schemas/Error"
+            }
+          }
+        },
+        "description" : "Для записи требуется Content-Type application/json"
+      }
+    },
+    "schemas" :
+    {
+      "Card" :
+      {
+        "additionalProperties" : false,
+        "properties" :
+        {
+          "answer" :
+          {
+            "maxLength" : 2000,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "created_at" :
+          {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "deck_id" :
+          {
+            "maximum" : 9007199254740991,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "id" :
+          {
+            "maximum" : 9007199254740991,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "question" :
+          {
+            "maxLength" : 2000,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "revision" :
+          {
+            "maximum" : 9007199254740991,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "updated_at" :
+          {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" :
+        [
+          "id",
+          "deck_id",
+          "question",
+          "answer",
+          "revision",
+          "created_at",
+          "updated_at"
+        ],
+        "type" : "object"
+      },
+      "CardInput" :
+      {
+        "additionalProperties" : false,
+        "properties" :
+        {
+          "answer" :
+          {
+            "description" : "Длина проверяется после удаления внешних пробелов",
+            "minLength" : 1,
+            "type" : "string",
+            "x-normalizedMaxLength" : 2000
+          },
+          "question" :
+          {
+            "description" : "Длина проверяется после удаления внешних пробелов",
+            "minLength" : 1,
+            "type" : "string",
+            "x-normalizedMaxLength" : 2000
+          }
+        },
+        "required" :
+        [
+          "question",
+          "answer"
+        ],
+        "type" : "object"
+      },
+      "Deck" :
+      {
+        "additionalProperties" : false,
+        "properties" :
+        {
+          "created_at" :
+          {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "description" :
+          {
+            "maxLength" : 1000,
+            "type" : "string"
+          },
+          "id" :
+          {
+            "maximum" : 9007199254740991,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "name" :
+          {
+            "maxLength" : 100,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "updated_at" :
+          {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" :
+        [
+          "id",
+          "name",
+          "description",
+          "created_at",
+          "updated_at"
+        ],
+        "type" : "object"
+      },
+      "DeckInput" :
+      {
+        "additionalProperties" : false,
+        "properties" :
+        {
+          "description" :
+          {
+            "default" : "",
+            "maxLength" : 1000,
+            "type" : "string"
+          },
+          "name" :
+          {
+            "description" : "Длина проверяется после удаления внешних пробелов",
+            "minLength" : 1,
+            "type" : "string",
+            "x-normalizedMaxLength" : 100
+          }
+        },
+        "required" :
+        [
+          "name"
+        ],
+        "type" : "object"
+      },
+      "Error" :
+      {
+        "additionalProperties" : false,
+        "properties" :
+        {
+          "code" :
+          {
+            "type" : "string"
+          },
+          "fields" :
+          {
+            "additionalProperties" :
+            {
+              "type" : "string"
+            },
+            "type" : "object"
+          },
+          "message" :
+          {
+            "type" : "string"
+          }
+        },
+        "required" :
+        [
+          "code",
+          "message"
+        ],
+        "type" : "object"
+      },
+      "Health" :
+      {
+        "additionalProperties" : false,
+        "properties" :
+        {
+          "status" :
+          {
+            "const" : "ok",
+            "type" : "string"
+          }
+        },
+        "required" :
+        [
+          "status"
+        ],
+        "type" : "object"
+      },
+      "PositiveInteger" :
+      {
+        "maximum" : 9007199254740991,
+        "minimum" : 1,
+        "type" : "integer"
+      },
+      "RequestId" :
+      {
+        "description" : "UUID действия. Сервер приводит шестнадцатеричные буквы к нижнему регистру.",
+        "format" : "uuid",
+        "pattern" : "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        "type" : "string"
+      },
+      "Review" :
+      {
+        "additionalProperties" : false,
+        "properties" :
+        {
+          "card_id" :
+          {
+            "maximum" : 9007199254740991,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "id" :
+          {
+            "maximum" : 9007199254740991,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "remembered" :
+          {
+            "type" : "boolean"
+          },
+          "request_id" :
+          {
+            "format" : "uuid",
+            "pattern" : "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "type" : "string"
+          },
+          "reviewed_at" :
+          {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "required" :
+        [
+          "id",
+          "card_id",
+          "request_id",
+          "remembered",
+          "reviewed_at"
+        ],
+        "type" : "object"
+      },
+      "ReviewInput" :
+      {
+        "additionalProperties" : false,
+        "properties" :
+        {
+          "remembered" :
+          {
+            "type" : "boolean"
+          },
+          "request_id" :
+          {
+            "format" : "uuid",
+            "pattern" : "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+            "type" : "string"
+          },
+          "revision" :
+          {
+            "maximum" : 9007199254740991,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "required" :
+        [
+          "request_id",
+          "revision",
+          "remembered"
+        ],
+        "type" : "object"
+      },
+      "Statistics" :
+      {
+        "additionalProperties" : false,
+        "description" : "total = new_count + remembered_count + forgotten_count.",
+        "properties" :
+        {
+          "forgotten_count" :
+          {
+            "maximum" : 9223372036854775807,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "new_count" :
+          {
+            "maximum" : 9223372036854775807,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "remembered_count" :
+          {
+            "maximum" : 9223372036854775807,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "review_count" :
+          {
+            "maximum" : 9223372036854775807,
+            "minimum" : 0,
+            "type" : "integer"
+          },
+          "total" :
+          {
+            "maximum" : 9223372036854775807,
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" :
+        [
+          "total",
+          "new_count",
+          "remembered_count",
+          "forgotten_count",
+          "review_count"
+        ],
+        "type" : "object"
+      },
+      "Timestamp" :
+      {
+        "description" : "ISO 8601, UTC, формируется сервером",
+        "format" : "date-time",
+        "type" : "string"
+      }
+    }
+  },
+  "info" :
+  {
+    "description" : "REST API карточек для запоминания. Сервер обслуживает одну локальную\nколлекцию. Тела запросов передаются в JSON (UTF-8), максимум 64 КиБ.\nВерхний предел ID и редакции равен 9007199254740991.\nСписки возвращаются по возрастанию ID.\n\n**CORS.** OPTIONS обрабатывается для разрешённых origin из\n`FLASHCARDS_CORS_ORIGINS`. Успешный preflight получает 204, Allow и\nAccess-Control-Allow-Methods содержат методы конкретного маршрута.\nРазрешённый заголовок запроса — Content-Type. Не разрешённый origin или\nзаголовок получают 403 origin_forbidden, не поддерживаемый маршрутом метод\nполучает 405 method_not_allowed. Если браузер присылает\nAccess-Control-Request-Private-Network, разрешённый origin может получить\nAccess-Control-Allow-Private-Network. Источник указывается целиком,\nс протоколом и портом, без пути. Браузер может запросить разрешение на\nдоступ к локальной сети. CORS не заменяет контроль доступа.\n\n**Ошибки.** Поля code и message есть в JSON-ответах приложения, fields\nсодержит необязательные сообщения для отдельных полей. HTTP-парсер Drogon\nможет вернуть 413 до передачи запроса приложению, поэтому на этом ответе\nJSON и заголовки CORS не гарантируются. В ответах приложения X-Request-ID\nсоответствует идентификатору в журнале сервера.\n",
+    "title" : "Flashcards API",
+    "version" : "1.0.0"
+  },
+  "openapi" : "3.1.0",
+  "paths" :
+  {
+    "/api/cards/{id}" :
+    {
+      "delete" :
+      {
+        "operationId" : "deleteCard",
+        "responses" :
+        {
+          "204" :
+          {
+            "$ref" : "#/components/responses/Deleted"
+          },
+          "400" :
+          {
+            "$ref" : "#/components/responses/InvalidInput"
+          },
+          "404" :
+          {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Удалить карточку с её оценками",
+        "tags" :
+        [
+          "Cards"
+        ]
+      },
+      "get" :
+      {
+        "operationId" : "getCard",
+        "responses" :
+        {
+          "200" :
+          {
+            "$ref" : "#/components/responses/Card"
+          },
+          "400" :
+          {
+            "$ref" : "#/components/responses/InvalidInput"
+          },
+          "404" :
+          {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Получить карточку",
+        "tags" :
+        [
+          "Cards"
+        ]
+      },
+      "parameters" :
+      [
+        {
+          "$ref" : "#/components/parameters/Id"
+        }
+      ],
+      "put" :
+      {
+        "description" : "Изменение нормализованного текста увеличивает редакцию и удаляет оценки в одной транзакции.",
+        "operationId" : "updateCard",
+        "requestBody" :
+        {
+          "$ref" : "#/components/requestBodies/CardInput"
+        },
+        "responses" :
+        {
+          "200" :
+          {
+            "$ref" : "#/components/responses/Card"
+          },
+          "400" :
+          {
+            "$ref" : "#/components/responses/InvalidInput"
+          },
+          "404" :
+          {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "413" :
+          {
+            "$ref" : "#/components/responses/PayloadTooLarge"
+          },
+          "415" :
+          {
+            "$ref" : "#/components/responses/UnsupportedMediaType"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Заменить вопрос и ответ",
+        "tags" :
+        [
+          "Cards"
+        ]
+      }
+    },
+    "/api/cards/{id}/reviews" :
+    {
+      "parameters" :
+      [
+        {
+          "$ref" : "#/components/parameters/Id"
+        }
+      ],
+      "post" :
+      {
+        "description" : "Повтор с теми же ID карточки, редакцией, remembered и UUID возвращает\nсозданную оценку, пока она хранится. При повторной отправке после\nсетевого сбоя сохраняйте те же параметры.\n",
+        "operationId" : "recordReview",
+        "requestBody" :
+        {
+          "content" :
+          {
+            "application/json" :
+            {
+              "example" :
+              {
+                "remembered" : true,
+                "request_id" : "7ec11d85-4728-43af-95d3-ec0e5493d3b0",
+                "revision" : 1
+              },
+              "schema" :
+              {
+                "$ref" : "#/components/schemas/ReviewInput"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" :
+        {
+          "200" :
+          {
+            "content" :
+            {
+              "application/json" :
+              {
+                "schema" :
+                {
+                  "$ref" : "#/components/schemas/Review"
+                }
+              }
+            },
+            "description" : "Ранее сохранённая оценка"
+          },
+          "201" :
+          {
+            "content" :
+            {
+              "application/json" :
+              {
+                "schema" :
+                {
+                  "$ref" : "#/components/schemas/Review"
+                }
+              }
+            },
+            "description" : "Оценка сохранена"
+          },
+          "400" :
+          {
+            "$ref" : "#/components/responses/InvalidInput"
+          },
+          "404" :
+          {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "409" :
+          {
+            "content" :
+            {
+              "application/json" :
+              {
+                "schema" :
+                {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            },
+            "description" : "Устаревшая редакция карточки или UUID занят действием с другими параметрами"
+          },
+          "413" :
+          {
+            "$ref" : "#/components/responses/PayloadTooLarge"
+          },
+          "415" :
+          {
+            "$ref" : "#/components/responses/UnsupportedMediaType"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Сохранить самооценку",
+        "tags" :
+        [
+          "Study"
+        ]
+      }
+    },
+    "/api/decks" :
+    {
+      "get" :
+      {
+        "operationId" : "listDecks",
+        "responses" :
+        {
+          "200" :
+          {
+            "content" :
+            {
+              "application/json" :
+              {
+                "example" : [],
+                "schema" :
+                {
+                  "items" :
+                  {
+                    "$ref" : "#/components/schemas/Deck"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "Наборы по возрастанию ID"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Получить список наборов",
+        "tags" :
+        [
+          "Decks"
+        ]
+      },
+      "post" :
+      {
+        "operationId" : "createDeck",
+        "requestBody" :
+        {
+          "$ref" : "#/components/requestBodies/DeckInput"
+        },
+        "responses" :
+        {
+          "201" :
+          {
+            "$ref" : "#/components/responses/DeckCreated"
+          },
+          "400" :
+          {
+            "$ref" : "#/components/responses/InvalidInput"
+          },
+          "413" :
+          {
+            "$ref" : "#/components/responses/PayloadTooLarge"
+          },
+          "415" :
+          {
+            "$ref" : "#/components/responses/UnsupportedMediaType"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Создать набор",
+        "tags" :
+        [
+          "Decks"
+        ]
+      }
+    },
+    "/api/decks/{id}" :
+    {
+      "delete" :
+      {
+        "operationId" : "deleteDeck",
+        "responses" :
+        {
+          "204" :
+          {
+            "$ref" : "#/components/responses/Deleted"
+          },
+          "400" :
+          {
+            "$ref" : "#/components/responses/InvalidInput"
+          },
+          "404" :
+          {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Удалить набор с карточками и оценками",
+        "tags" :
+        [
+          "Decks"
+        ]
+      },
+      "get" :
+      {
+        "operationId" : "getDeck",
+        "responses" :
+        {
+          "200" :
+          {
+            "$ref" : "#/components/responses/Deck"
+          },
+          "400" :
+          {
+            "$ref" : "#/components/responses/InvalidInput"
+          },
+          "404" :
+          {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Получить набор",
+        "tags" :
+        [
+          "Decks"
+        ]
+      },
+      "parameters" :
+      [
+        {
+          "$ref" : "#/components/parameters/Id"
+        }
+      ],
+      "put" :
+      {
+        "operationId" : "updateDeck",
+        "requestBody" :
+        {
+          "$ref" : "#/components/requestBodies/DeckInput"
+        },
+        "responses" :
+        {
+          "200" :
+          {
+            "$ref" : "#/components/responses/Deck"
+          },
+          "400" :
+          {
+            "$ref" : "#/components/responses/InvalidInput"
+          },
+          "404" :
+          {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "413" :
+          {
+            "$ref" : "#/components/responses/PayloadTooLarge"
+          },
+          "415" :
+          {
+            "$ref" : "#/components/responses/UnsupportedMediaType"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Заменить название и описание набора",
+        "tags" :
+        [
+          "Decks"
+        ]
+      }
+    },
+    "/api/decks/{id}/cards" :
+    {
+      "get" :
+      {
+        "operationId" : "listCards",
+        "responses" :
+        {
+          "200" :
+          {
+            "$ref" : "#/components/responses/CardList"
+          },
+          "400" :
+          {
+            "$ref" : "#/components/responses/InvalidInput"
+          },
+          "404" :
+          {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Получить карточки набора",
+        "tags" :
+        [
+          "Cards"
+        ]
+      },
+      "parameters" :
+      [
+        {
+          "$ref" : "#/components/parameters/Id"
+        }
+      ],
+      "post" :
+      {
+        "operationId" : "createCard",
+        "requestBody" :
+        {
+          "$ref" : "#/components/requestBodies/CardInput"
+        },
+        "responses" :
+        {
+          "201" :
+          {
+            "content" :
+            {
+              "application/json" :
+              {
+                "schema" :
+                {
+                  "$ref" : "#/components/schemas/Card"
+                }
+              }
+            },
+            "description" : "Карточка создана с редакцией 1"
+          },
+          "400" :
+          {
+            "$ref" : "#/components/responses/InvalidInput"
+          },
+          "404" :
+          {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "413" :
+          {
+            "$ref" : "#/components/responses/PayloadTooLarge"
+          },
+          "415" :
+          {
+            "$ref" : "#/components/responses/UnsupportedMediaType"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Добавить карточку в набор",
+        "tags" :
+        [
+          "Cards"
+        ]
+      }
+    },
+    "/api/decks/{id}/statistics" :
+    {
+      "get" :
+      {
+        "operationId" : "getStatistics",
+        "responses" :
+        {
+          "200" :
+          {
+            "content" :
+            {
+              "application/json" :
+              {
+                "example" :
+                {
+                  "forgotten_count" : 1,
+                  "new_count" : 0,
+                  "remembered_count" : 2,
+                  "review_count" : 3,
+                  "total" : 3
+                },
+                "schema" :
+                {
+                  "$ref" : "#/components/schemas/Statistics"
+                }
+              }
+            },
+            "description" : "Статистика одного согласованного снимка. Последняя оценка определяется по ID."
+          },
+          "400" :
+          {
+            "$ref" : "#/components/responses/InvalidInput"
+          },
+          "404" :
+          {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Получить статистику набора",
+        "tags" :
+        [
+          "Study"
+        ]
+      },
+      "parameters" :
+      [
+        {
+          "$ref" : "#/components/parameters/Id"
+        }
+      ]
+    },
+    "/api/decks/{id}/study" :
+    {
+      "get" :
+      {
+        "operationId" : "listStudyCards",
+        "parameters" :
+        [
+          {
+            "description" : "all выбирает все карточки, unlearned включает новые и карточки с отрицательной последней оценкой.",
+            "in" : "query",
+            "name" : "mode",
+            "required" : true,
+            "schema" :
+            {
+              "enum" :
+              [
+                "all",
+                "unlearned"
+              ],
+              "type" : "string"
+            }
+          }
+        ],
+        "responses" :
+        {
+          "200" :
+          {
+            "$ref" : "#/components/responses/CardList"
+          },
+          "400" :
+          {
+            "$ref" : "#/components/responses/InvalidInput"
+          },
+          "404" :
+          {
+            "$ref" : "#/components/responses/NotFound"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Получить список карточек для тренировки",
+        "tags" :
+        [
+          "Study"
+        ]
+      },
+      "parameters" :
+      [
+        {
+          "$ref" : "#/components/parameters/Id"
+        }
+      ]
+    },
+    "/health" :
+    {
+      "get" :
+      {
+        "operationId" : "health",
+        "responses" :
+        {
+          "200" :
+          {
+            "content" :
+            {
+              "application/json" :
+              {
+                "example" :
+                {
+                  "status" : "ok"
+                },
+                "schema" :
+                {
+                  "$ref" : "#/components/schemas/Health"
+                }
+              }
+            },
+            "description" : "Сервер и БД доступны"
+          },
+          "500" :
+          {
+            "$ref" : "#/components/responses/InternalError"
+          },
+          "503" :
+          {
+            "$ref" : "#/components/responses/Unavailable"
+          }
+        },
+        "summary" : "Проверить готовность сервера и БД",
+        "tags" :
+        [
+          "Server"
+        ]
+      }
+    }
+  },
+  "servers" :
+  [
+    {
+      "description" : "Локальный сервер HTTP",
+      "url" : "http://{host}:{port}",
+      "variables" :
+      {
+        "host" :
+        {
+          "default" : "127.0.0.1"
+        },
+        "port" :
+        {
+          "default" : "8081"
+        }
+      }
+    },
+    {
+      "description" : "Локальный сервер с доверенным TLS-сертификатом",
+      "url" : "https://{host}:{port}",
+      "variables" :
+      {
+        "host" :
+        {
+          "default" : "localhost"
+        },
+        "port" :
+        {
+          "default" : "8443"
+        }
+      }
+    }
+  ],
+  "tags" :
+  [
+    {
+      "description" : "Готовность сервера и БД",
+      "name" : "Server"
+    },
+    {
+      "description" : "Тематические наборы карточек",
+      "name" : "Decks"
+    },
+    {
+      "description" : "Вопросы и ответы",
+      "name" : "Cards"
+    },
+    {
+      "description" : "Тренировка, оценки и статистика",
+      "name" : "Study"
+    }
+  ]
+}
