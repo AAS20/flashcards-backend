@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1070 386" role="img" aria-labelledby="title desc">
+<title id="title">Физическая схема SQLite для Flashcards</title>
+<desc id="desc">Набор содержит карточки, карточка содержит оценки. Оба внешних ключа каскадно удаляют записи.</desc>
+<rect width="1070" height="386" rx="18" fill="#f1f5f9"/>
+<style>text{font:16px sans-serif;fill:#0f172a}.heading{font:bold 21px sans-serif;fill:#fff}.key{font:bold 13px monospace;fill:#1d4ed8}.type{font:13px monospace;fill:#475569}.note{font:15px sans-serif;fill:#334155}</style>
+<text x="28" y="35" style="font:bold 21px sans-serif">Физическая схема SQLite</text>
+<rect x="26" y="65" width="297" height="258" rx="14" fill="white" stroke="#b5c4d7"/>
+<path d="M40 65 H309 Q323 65 323 79 V109 H26 V79 Q26 65 40 65" fill="#1e3a5f"/>
+<text class="heading" x="43" y="94">decks</text>
+<text class="key" x="41" y="135">PK</text>
+<text x="77" y="135">id</text>
+<text class="type" x="236" y="135">INTEGER</text>
+<text class="key" x="41" y="161"></text>
+<text x="77" y="161">name</text>
+<text class="type" x="236" y="161">TEXT</text>
+<text class="key" x="41" y="187"></text>
+<text x="77" y="187">description</text>
+<text class="type" x="236" y="187">TEXT</text>
+<text class="key" x="41" y="213"></text>
+<text x="77" y="213">created_at</text>
+<text class="type" x="236" y="213">TEXT</text>
+<text class="key" x="41" y="239"></text>
+<text x="77" y="239">updated_at</text>
+<text class="type" x="236" y="239">TEXT</text>
+<rect x="386" y="65" width="297" height="258" rx="14" fill="white" stroke="#b5c4d7"/>
+<path d="M400 65 H669 Q683 65 683 79 V109 H386 V79 Q386 65 400 65" fill="#1e3a5f"/>
+<text class="heading" x="403" y="94">cards</text>
+<text class="key" x="401" y="135">PK</text>
+<text x="437" y="135">id</text>
+<text class="type" x="596" y="135">INTEGER</text>
+<text class="key" x="401" y="161">FK</text>
+<text x="437" y="161">deck_id</text>
+<text class="type" x="596" y="161">INTEGER</text>
+<text class="key" x="401" y="187"></text>
+<text x="437" y="187">question</text>
+<text class="type" x="596" y="187">TEXT</text>
+<text class="key" x="401" y="213"></text>
+<text x="437" y="213">answer</text>
+<text class="type" x="596" y="213">TEXT</text>
+<text class="key" x="401" y="239"></text>
+<text x="437" y="239">revision</text>
+<text class="type" x="596" y="239">INTEGER</text>
+<text class="key" x="401" y="265"></text>
+<text x="437" y="265">created_at</text>
+<text class="type" x="596" y="265">TEXT</text>
+<text class="key" x="401" y="291"></text>
+<text x="437" y="291">updated_at</text>
+<text class="type" x="596" y="291">TEXT</text>
+<rect x="746" y="65" width="297" height="258" rx="14" fill="white" stroke="#b5c4d7"/>
+<path d="M760 65 H1029 Q1043 65 1043 79 V109 H746 V79 Q746 65 760 65" fill="#1e3a5f"/>
+<text class="heading" x="763" y="94">reviews</text>
+<text class="key" x="761" y="135">PK</text>
+<text x="797" y="135">id</text>
+<text class="type" x="956" y="135">INTEGER</text>
+<text class="key" x="761" y="161">FK</text>
+<text x="797" y="161">card_id</text>
+<text class="type" x="956" y="161">INTEGER</text>
+<text class="key" x="761" y="187">UQ</text>
+<text x="797" y="187">request_id</text>
+<text class="type" x="956" y="187">TEXT</text>
+<text class="key" x="761" y="213"></text>
+<text x="797" y="213">remembered</text>
+<text class="type" x="956" y="213">INTEGER</text>
+<text class="key" x="761" y="239"></text>
+<text x="797" y="239">reviewed_at</text>
+<text class="type" x="956" y="239">TEXT</text>
+<path d="M323 157 H386" stroke="#1d4ed8" stroke-width="2"/>
+<text class="key" x="329" y="148">1</text>
+<text class="key" x="342" y="176">0..N</text>
+<path d="M683 157 H746" stroke="#1d4ed8" stroke-width="2"/>
+<text class="key" x="689" y="148">1</text>
+<text class="key" x="702" y="176">0..N</text>
+<text class="note" x="28" y="352">PK — первичный ключ. FK — внешний ключ. UQ — уникальность UUID запроса.</text>
+<text class="note" x="28" y="374">Обе связи используют ON DELETE CASCADE. Статистика вычисляется по записям reviews.</text>
+</svg>

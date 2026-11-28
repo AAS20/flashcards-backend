@@ -108,51 +108,21 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory docs/site
 
 ## Публикация на GitHub
 
-1. Создайте два публичных репозитория `flashcards-backend` и
-   `flashcards-frontend`. Перенесите содержимое одноимённых каталогов в
-   корни соответствующих репозиториев. В обоих репозиториях выберите
-   **Settings → Pages → Build and deployment → Source → GitHub Actions**.
-2. На Pull Request серверный workflow собирает проект и запускает CTest.
-   После перехода изменений в `main` workflow запускает контейнер, проверяет
-   сохранение набора при повторном запуске с тем же томом и публикует
-   проверенный образ с тегами `latest` и SHA коммита. После этого
-   публикуется Swagger UI. Права на запись пакета и Pages заданы только
-   для использующих их задач.
-3. После первой загрузки образа откройте настройки пакета `flashcards-backend`
-   и установите видимость **Public**. Задайте фактическую ссылку на Swagger UI
-   в поле **Website** backend-репозитория и ссылку на интерфейс в таком же
-   поле frontend-репозитория. Проверьте загрузку GHCR без авторизации.
-4. Запишите фактические URL и ссылку на успешный запуск Actions в отчёт.
-   При стандартной конфигурации Pages пути заканчиваются на
-   `/flashcards-backend/` и `/flashcards-frontend/`. Шаблон образа
-   `ghcr.io/<owner>/flashcards-backend:latest` использует имя владельца в
-   нижнем регистре.
+- [Backend](https://github.com/AAS20/flashcards-backend) — [Actions](https://github.com/AAS20/flashcards-backend/actions) · [Swagger UI](https://aas20.github.io/flashcards-backend/).
+- [Frontend](https://github.com/AAS20/flashcards-frontend) — [Actions](https://github.com/AAS20/flashcards-frontend/actions) · [сайт](https://aas20.github.io/flashcards-frontend/).
 
-Справка по настройке [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site) и [видимости GHCR](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
+Оба репозитория используют GitHub Actions как источник Pages. Backend
+проверяет сборку C++26, OpenAPI и CTest на Pull Request. Основная ветка
+публикует образ с тегами `latest` и SHA после smoke-теста. Frontend
+выполняет Vitest, ESLint, TypeScript и сборку Vite. Основная ветка
+публикует `dist`. Права записи выдаются заданиям публикации.
 
-## Запуск для защиты
+## Подключение при защите
 
-Подставьте фактическое имя владельца без угловых скобок. Укажите точный
-origin обоих сайтов Pages, если они используют разные домены. Для
-`https://owner.github.io/flashcards-frontend/` origin равен
-`https://owner.github.io`.
-
-```bash
-export FLASHCARDS_OWNER=owner
-export FLASHCARDS_PAGES_ORIGIN="https://${FLASHCARDS_OWNER}.github.io"
-docker run --rm -p 127.0.0.1:8081:8080 \
-  -v flashcards-data:/data \
-  -e FLASHCARDS_CORS_ORIGINS="$FLASHCARDS_PAGES_ORIGIN" \
-  "ghcr.io/${FLASHCARDS_OWNER}/flashcards-backend:latest"
-```
-
-Откройте опубликованный интерфейс. В поле «Адрес сервера» введите
-`http://127.0.0.1:8081`, нажмите «Подключиться» и проверьте загрузку наборов.
-Доступ к loopback может требовать отдельного
-разрешения для сайта начиная с Chrome 142, Edge 143 и Firefox 153.
-Проверьте загрузку наборов в каждом
-целевом браузере с его обычными настройками. На результат также влияют
-права сайта и сетевые политики. [Chrome](https://developer.chrome.com/blog/local-network-access) · [Edge](https://learn.microsoft.com/en-us/deployedge/ms-edge-local-network-access) · [Firefox](https://support.mozilla.org/en-US/kb/control-personal-device-local-network-permissions-firefox) · [Локальные ресурсы и mixed content](https://developer.mozilla.org/en-US/docs/Web/Security/Defenses/Mixed_content#loading_locally_delivered_mixed-resources)
+Откройте сайт интерфейса, введите `http://127.0.0.1:8081` и подтвердите
+доступ к локальной сети, если браузер запросит его. Origin сайта
+`https://aas20.github.io` указан в команде Docker выше. Подробный
+сценарий и офлайн-вариант есть в [руководстве защиты](docs/defense-guide.md).
 
 Для подключения по HTTPS используйте доверенный локальный сертификат,
 включающий `localhost` и `127.0.0.1` в SAN. Создайте сертификат
@@ -160,10 +130,10 @@ docker run --rm -p 127.0.0.1:8081:8080 \
 
 ```bash
 FLASHCARDS_PORT=8443 \
-FLASHCARDS_CORS_ORIGINS="$FLASHCARDS_PAGES_ORIGIN" \
+FLASHCARDS_CORS_ORIGINS='https://aas20.github.io' \
 FLASHCARDS_TLS_CERT=/path/to/local-cert.pem \
 FLASHCARDS_TLS_KEY=/path/to/local-key.pem \
-./build/flashcards-server
+./build/release/flashcards-server
 ```
 
 В интерфейсе введите `https://localhost:8443`. Браузер должен доверять
