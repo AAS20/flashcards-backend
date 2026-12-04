@@ -183,7 +183,7 @@ struct CacheBehavior
         Cacheable
     )
     {
-        static_assert( !Request::writes, "cqrs: commands cannot be cached" );
+        static_assert( !cqrs::RequestTraits< Request >::writes, "cqrs: commands cannot be cached" );
         using Result = decltype( next() );
         if( !context.cacheAllowed( request ) )
         {

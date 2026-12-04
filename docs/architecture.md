@@ -25,10 +25,11 @@ failure unwinds and maps to the original error format. Read transactions
 retain snapshot consistency. Write transactions serialize revision and UUID
 checks. The repository owners and migration are unchanged.
 
-The OpenAPI tool joins authored routing metadata in
-docs/openapi-operations.json with reflected component schemas. The static
-artifact uses JSON syntax within the YAML format accepted by Swagger UI.
-CTest checks deterministic output, references and wire semantics.
+The OpenAPI tool derives operations from the same reflected registry that
+routes live HTTP requests. It combines generated component schemas with
+document-level metadata in `docs/openapi-info.json`. The static artifact is
+JSON formatted as YAML for Swagger UI. CTest checks deterministic output,
+references and wire semantics.
 
 GCC 16.2.1 synthesizes the contract violation type in a TU using a native
 check. Importing the diagnostics module into such a TU caused a conflict
@@ -59,7 +60,8 @@ flowchart LR
 Start in `src/api.cpp` to find a route, `src/http/codec.cppm` for DTO
 conversion, `src/application.cppm` for dispatch, and `src/handlers/`
 for the business operation. The SQL for the operation is in
-`src/sqlite.cpp`. Connection setup and transaction ownership are in
+`src/storage/decks.cpp`, `src/storage/cards.cpp` or `src/storage/reviews.cpp`.
+Connection setup and transaction ownership are in
 `src/storage/connection.cpp`. Validation error paths and wire DTO keys
 are independently specified with `validation::PathName` and `json::Name`.
 
@@ -86,3 +88,12 @@ The schema uses `x-normalizedMaxLength` to describe normalization-sensitive
 limits. Run `tests/verify_schema_examples.py` with Python jsonschema, the
 server path and migration directory to compare real examples with the
 generated schemas.
+
+## Опциональные расширения CQRS
+
+Зависимость направлена от `cqrs_execution` к `cqrs`, а не наоборот.
+Провайдер выбирается только включённой конфигурацией. Отдельная
+`cqrs_workflow` использует общую регистрацию и статический план
+политик без провайдера. `cqrs_workflow_execution` зависит от обоих
+опциональных интерфейсов, но не используется сервером по умолчанию.
+См. [маршрут чтения исходников](source-navigation.md) и README пакетов.

@@ -8,7 +8,7 @@
 
 ## Сборка и запуск
 
-Нужны GCC ≥ 16.2.1, CMake ≥ 4.5, Ninja, Git, pkg-config, SQLite и JsonCpp с заголовками,
+Нужны GCC ≥ 16.2.1, CMake ≥ 4.4.2, Ninja, Git, pkg-config, SQLite и JsonCpp с заголовками,
 OpenSSL, zlib, libuuid. Для тестов нужны GoogleTest ≥ 1.15 и Python ≥ 3.10.
 CMake использует установленный Drogon 1.9.14 или загружает исходники той же
 версии и Trantor по зафиксированной ревизии при первой конфигурации.
@@ -31,10 +31,23 @@ python3 scripts/seed_demo.py http://127.0.0.1:8081
 Тесты ядра можно собрать отдельно с `-DFLASHCARDS_BUILD_HTTP=OFF`. Для
 запуска установленного бинарника доступна команда
 `./dev install --preset release --component runtime --prefix "$PWD/install"`.
+Для компактной серверной сборки без тестов и генератора OpenAPI:
+
+```bash
+FLASHCARDS_CACHE_SLOT=server-only ./dev --preset release build \
+  -D FLASHCARDS_BUILD_TESTS=OFF -D FLASHCARDS_BUILD_OPENAPI=OFF
+```
+
+Эти флаги не отключают HTTP API сервера. Для генерации документации и
+полного набора тестов оставьте `FLASHCARDS_BUILD_OPENAPI=ON` (по умолчанию).
 Подробности о CLI, профилях сборки и CLion приведены
 в [руководстве разработчика](docs/development.md).
 
-Сервер использует именованные модули и три библиотеки из `libs/`.
+Сервер использует именованные модули. В `libs/` есть 13 отдельных
+пакетов, включая опциональные графы и sender-исполнение.
+[Карта API и владения](docs/public-api-map.ru.md) помогает найти
+подходящую библиотеку, независимый пример и ограничения.
+
 Подробнее о сборке библиотек и точках расширения написано в
 [описании архитектуры](docs/architecture.md), [CQRS](libs/cqrs/README.md),
 [сериализации](libs/serialization/README.md) и [валидации](libs/validation/README.md).
@@ -87,8 +100,9 @@ docker run --rm -p 127.0.0.1:8081:8080 \
 
 ## Документация API
 
-`docs/openapi-operations.json` задаёт маршруты и статусы. Компоненты
-схем генерируются из DTO и аннотаций. Для обновления статической копии
+Маршруты и статусы берутся из тех же аннотаций контроллеров, что и HTTP-сервер.
+В `docs/openapi-info.json` остаются общие сведения и переиспользуемые
+компоненты. Схемы генерируются из DTO и их аннотаций. Для обновления статической копии
 выполните следующие команды.
 
 ```bash
@@ -138,3 +152,14 @@ FLASHCARDS_TLS_KEY=/path/to/local-key.pem \
 
 В интерфейсе введите `https://localhost:8443`. Браузер должен доверять
 сертификату. Храните закрытый ключ вне Git и каталога сайта.
+
+## Архитектура и дополнительные режимы
+
+[Навигация по исходникам](docs/source-navigation.md) ·
+[Как обрабатываются ошибки](docs/errors.md) ·
+[Матрица проверок](docs/automation-acceptance.ru.md).
+Сборка по умолчанию не требует поставщика senders/receivers.
+[CQRS Execution](libs/cqrs_execution/README.md),
+[типизированные графы](libs/cqrs_workflow/README.md) и
+[асинхронный исполнитель графов](libs/cqrs_workflow_execution/README.md)
+включаются отдельно. Синхронные графы не требуют stdexec.

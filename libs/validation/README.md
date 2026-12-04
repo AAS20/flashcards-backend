@@ -1,8 +1,12 @@
 # Validation
 
+For standalone configuration, install the [reflection package](../reflection/README.md)
+first and pass its installation directory as `-DCMAKE_PREFIX_PATH=…`. The
+monorepo provides the dependency directly.
+
 Configure independently with
 `cmake -S libs/validation -B build/validation -G Ninja`, then build and run
-CTest. Include <meta> and import validation.
+CTest. Include `<meta>` and import validation.
 
     struct Address {
         [[=validation::NotBlank{}, =validation::MaxLength{100}]]
@@ -40,3 +44,26 @@ The validation module has no CQRS, JSON, HTTP or database dependency.
 `PathName{"wire_key"}` preserves a validation path across a C++ member
 rename. The name is consumed when constructing the path and is separate
 from the field's runtime validation rules.
+
+## Composable rule groups and validated values
+
+`RuleSet<RuleValues...>` is an ordered, strongly typed group. Annotate a
+member with `Use<Group>{}` to expand it in place. Nested groups may be
+expressed with `Use` inside a rule set or in a provider class explicitly
+marked with `RuleSource{}`. Cycles, incompatible bounds, duplicate
+rules and unrecognized rules inside a group fail during compilation.
+Normalizing rules still act on a mutable working value; const callers
+can use groups containing only const-compatible validators.
+
+`normalizedRules<Field>` and `normalizedGroupRules<Group>` expose the
+same compile-time metadata used by validation to optional adapters such
+as JSON Schema. `PathName` remains field metadata, not a rule. The
+library itself has no JSON dependency.
+
+`ValidatedValue<Tag, Value, Group>::create(value)` normalizes and checks
+one value, returning typed validation issues on failure. Different tags
+define different types. There is no unchecked/default construction, and
+`get()` exposes only a const reference on a live lvalue. Copy-on-move
+preserves the original value's invariant. Use `copyValue()` when another
+owner needs the underlying value. The type is immutable and deliberately
+not assignable.

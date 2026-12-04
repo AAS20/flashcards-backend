@@ -10,67 +10,51 @@ import flashcards.application.requests;
 export namespace flashcards::handlers::cards
 {
 
-[[
-    = cqrs::Handler< ListCards >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< std::vector< Card > > listCards
 (
-    application::Context &context,
-    const ListCards      &request
+    Repository      &repository,
+    const ListCards &request
 )
 {
-    auto &repository = context.repository;
-    if( !repository.findDeck( request.deckId ) )
+    if( !repository.deckExists( request.deckId ) )
     {
         return application::deckMissing();
     }
     return repository.listCards( request.deckId, false );
 }
 
-[[
-    = cqrs::Handler< CreateCard >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< Card > createCard
 (
-    application::Context &context,
-    const CreateCard     &request
+    Repository                         &repository,
+    const CreateCard                   &request,
+    const application::CardPreparation &preparation
 )
 {
-    auto &repository = context.repository;
-    if( !repository.findDeck( request.deckId ) )
+    if( !preparation.value )
+    {
+        return std::unexpected( application::storageError( ErrorCode::internal ) );
+    }
+    if( !repository.deckExists( request.deckId ) )
     {
         return application::deckMissing();
     }
     return repository.insertCard
     (
         request.deckId,
-        request.question,
-        request.answer
+        preparation.value->question.get(),
+        preparation.value->answer.get()
     );
 }
 
-[[
-    = cqrs::Handler< GetCard >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< Card > getCard
 (
-    application::Context &context,
-    const GetCard        &request
+    Repository    &repository,
+    const GetCard &request
 )
 {
-    auto &repository = context.repository;
     if( auto card = repository.findCard( request.id ) )
     {
         return std::move( *card );
@@ -78,26 +62,24 @@ Result< Card > getCard
     return application::cardMissing();
 }
 
-[[
-    = cqrs::Handler< UpdateCard >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< Card > updateCard
 (
-    application::Context &context,
-    const UpdateCard     &request
+    Repository                         &repository,
+    const UpdateCard                   &request,
+    const application::CardPreparation &preparation
 )
 {
-    auto &repository = context.repository;
-    auto  existing   = repository.findCard( request.id );
+    if( !preparation.value )
+    {
+        return std::unexpected( application::storageError( ErrorCode::internal ) );
+    }
+    auto existing = repository.findCard( request.id );
     if( !existing )
     {
         return application::cardMissing();
     }
-    if( existing->question == request.question && existing->answer == request.answer )
+    if( existing->question == preparation.value->question.get() && existing->answer == preparation.value->answer.get() )
     {
         return std::move( *existing );
     }
@@ -106,25 +88,24 @@ Result< Card > updateCard
         return std::unexpected( application::storageError( ErrorCode::internal ) );
     }
 
-    auto updated = repository.reviseCard( request.id, request.question, request.answer );
+    auto updated =
+        repository.reviseCard
+        (
+            request.id,
+            preparation.value->question.get(),
+            preparation.value->answer.get()
+        );
     repository.removeReviews( request.id );
     return updated;
 }
 
-[[
-    = cqrs::Handler< DeleteCard >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< void > deleteCard
 (
-    application::Context &context,
-    const DeleteCard     &request
+    Repository       &repository,
+    const DeleteCard &request
 )
 {
-    auto &repository = context.repository;
     if( repository.removeCard( request.id ) )
     {
         return {};

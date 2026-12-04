@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1
+
 FROM archlinux:base@sha256:375a401bb3c6376b37f40b6dfa25067db37ec78d0b7af67ae6315f43a0184a9d AS base
 
 # Use one signed repository snapshot for the build and runtime packages.
@@ -9,25 +11,51 @@ RUN --mount=type=cache,id=flashcards-arch-20261127,target=/var/cache/pacman/pkg,
     pacman -Syu --disable-download-timeout --noconfirm --needed \
         archlinux-keyring gcc-libs jsoncpp openssl sqlite util-linux-libs zlib
 
-FROM runtime-deps AS build
+FROM runtime-deps AS build-deps
 RUN --mount=type=cache,id=flashcards-arch-20261127,target=/var/cache/pacman/pkg,sharing=locked \
     pacman -Syu --disable-download-timeout --noconfirm --needed \
-        ca-certificates cmake gcc git gtest ninja pkgconf python
+        ca-certificates cmake gcc git gtest ninja pkgconf python python-jsonschema
 
+# Keep dependency layers independent of source edits. Cache the complete Ninja
+# output as a BuildKit layer, not individual compiler outputs/BMIs.
+FROM build-deps AS source
 WORKDIR /source
 COPY CMakeLists.txt CMakePresets.json dev ./
 COPY cmake/ cmake/
 COPY libs/ libs/
 COPY src/ src/
+COPY examples/ examples/
 COPY migrations/ migrations/
 COPY tests/ tests/
 COPY tools/ tools/
-COPY docs/openapi-operations.json docs/
+COPY docs/openapi-info.json docs/
 COPY docs/site/openapi.yaml docs/site/
+FROM source AS unit-build
+RUN ./dev --preset ci-unit --jobs 4 test --prepare-only --suite '^unit$'
+
+FROM unit-build AS unit-checks
+RUN ./dev --preset ci-unit --jobs 2 test --suite '^unit$'
+
+FROM scratch AS unit-evidence
+COPY --from=unit-checks /source/build/ci-unit/Testing/selected-inventory.json /
+COPY --from=unit-checks /source/build/ci-unit/Testing/selected-results.xml /
+COPY --from=unit-checks /source/build/ci-unit/Testing/Temporary/LastTest.log /
+
+FROM source AS build
 RUN ./dev --preset ci --jobs 4 build
 
 FROM build AS checks
 RUN ./dev --preset ci --jobs 2 test --full
+
+# Non-publishing feature matrix. Only sender modes explicitly opt into the
+# digest-verified upstream archive; provider-free sync never downloads it.
+FROM build AS optional-checks
+ARG FEATURE_PRESET=workflow-sync
+RUN case "$FEATURE_PRESET" in \
+        workflow-sync) ./dev --preset workflow-sync --jobs 2 build ;; \
+        execution|workflow-execution) ./dev --preset "$FEATURE_PRESET" --jobs 2 build -D CQRS_STDEXEC_FETCH=ON ;; \
+        *) echo "Unsupported optional preset: $FEATURE_PRESET" >&2; exit 2 ;; \
+    esac && ./dev --preset "$FEATURE_PRESET" --jobs 2 test --full
 
 FROM scratch AS check-evidence
 COPY --from=checks /source/build/ci/Testing/results.xml /

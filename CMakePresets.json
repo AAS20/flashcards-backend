@@ -1,15 +1,16 @@
 {
-    "version": 13,
+    "version": 12,
     "cmakeMinimumRequired": {
         "major": 4,
-        "minor": 5
+        "minor": 4,
+        "patch": 2
     },
     "configurePresets": [
         {
             "name": "base",
             "hidden": true,
             "generator": "Ninja",
-            "binaryDir": "${sourceDir}/build/${configurePresetName}",
+            "binaryDir": "${sourceDir}/build/${presetName}",
             "cacheVariables": {
                 "CMAKE_EXPORT_COMPILE_COMMANDS": true,
                 "FLASHCARDS_BUILD_TESTS": true
@@ -67,47 +68,159 @@
                 "CMAKE_BUILD_TYPE": "Release",
                 "FLASHCARDS_BUILD_CXX26_PROBE": true
             }
+        },
+        {
+            "name": "ci-unit",
+            "inherits": "release",
+            "cacheVariables": {
+                "FLASHCARDS_BUILD_HTTP": false
+            }
+        },
+        {
+            "name": "execution",
+            "inherits": "release",
+            "cacheVariables": {
+                "CQRS_ENABLE_EXECUTION": true,
+                "FLASHCARDS_BUILD_HTTP": false
+            }
+        },
+        {
+            "name": "execution-asan",
+            "inherits": "asan",
+            "cacheVariables": {
+                "CQRS_ENABLE_EXECUTION": true,
+                "FLASHCARDS_BUILD_HTTP": false
+            }
+        },
+        {
+            "name": "execution-ubsan",
+            "inherits": "ubsan",
+            "cacheVariables": {
+                "CQRS_ENABLE_EXECUTION": true,
+                "FLASHCARDS_BUILD_HTTP": false
+            }
+        },
+        {
+            "name": "execution-tsan",
+            "inherits": "tsan",
+            "cacheVariables": {
+                "CQRS_ENABLE_EXECUTION": true,
+                "FLASHCARDS_BUILD_HTTP": false
+            }
+        },
+        {
+            "name": "workflow-sync",
+            "inherits": "release",
+            "cacheVariables": {
+                "FLASHCARDS_ENABLE_CQRS_WORKFLOW": true,
+                "FLASHCARDS_BUILD_HTTP": false
+            }
+        },
+        {
+            "name": "workflow-execution",
+            "inherits": "execution",
+            "cacheVariables": {
+                "FLASHCARDS_ENABLE_CQRS_WORKFLOW": true,
+                "FLASHCARDS_BUILD_HTTP": false,
+                "FLASHCARDS_ENABLE_CQRS_WORKFLOW_SENDER": true
+            }
+        },
+        {
+            "name": "workflow-asan",
+            "inherits": "execution-asan",
+            "cacheVariables": {
+                "FLASHCARDS_ENABLE_CQRS_WORKFLOW": true,
+                "FLASHCARDS_BUILD_HTTP": false,
+                "FLASHCARDS_ENABLE_CQRS_WORKFLOW_SENDER": true
+            }
+        },
+        {
+            "name": "workflow-ubsan",
+            "inherits": "execution-ubsan",
+            "cacheVariables": {
+                "FLASHCARDS_ENABLE_CQRS_WORKFLOW": true,
+                "FLASHCARDS_BUILD_HTTP": false,
+                "FLASHCARDS_ENABLE_CQRS_WORKFLOW_SENDER": true
+            }
+        },
+        {
+            "name": "workflow-tsan",
+            "inherits": "execution-tsan",
+            "cacheVariables": {
+                "FLASHCARDS_ENABLE_CQRS_WORKFLOW": true,
+                "FLASHCARDS_BUILD_HTTP": false,
+                "FLASHCARDS_ENABLE_CQRS_WORKFLOW_SENDER": true
+            }
         }
     ],
     "buildPresets": [
         {
-            "name": "base-build",
-            "hidden": true
-        },
-        {
             "name": "debug",
-            "inherits": "base-build",
             "configurePreset": "debug"
         },
         {
             "name": "release",
-            "inherits": "base-build",
             "configurePreset": "release"
         },
         {
             "name": "relwithdebinfo",
-            "inherits": "base-build",
             "configurePreset": "relwithdebinfo"
         },
         {
             "name": "asan",
-            "inherits": "base-build",
             "configurePreset": "asan"
         },
         {
             "name": "ubsan",
-            "inherits": "base-build",
             "configurePreset": "ubsan"
         },
         {
             "name": "tsan",
-            "inherits": "base-build",
             "configurePreset": "tsan"
         },
         {
             "name": "ci",
-            "inherits": "base-build",
             "configurePreset": "ci"
+        },
+        {
+            "name": "ci-unit",
+            "configurePreset": "ci-unit"
+        },
+        {
+            "name": "execution",
+            "configurePreset": "execution"
+        },
+        {
+            "name": "execution-asan",
+            "configurePreset": "execution-asan"
+        },
+        {
+            "name": "execution-ubsan",
+            "configurePreset": "execution-ubsan"
+        },
+        {
+            "name": "execution-tsan",
+            "configurePreset": "execution-tsan"
+        },
+        {
+            "name": "workflow-sync",
+            "configurePreset": "workflow-sync"
+        },
+        {
+            "name": "workflow-execution",
+            "configurePreset": "workflow-execution"
+        },
+        {
+            "name": "workflow-asan",
+            "configurePreset": "workflow-asan"
+        },
+        {
+            "name": "workflow-ubsan",
+            "configurePreset": "workflow-ubsan"
+        },
+        {
+            "name": "workflow-tsan",
+            "configurePreset": "workflow-tsan"
         }
     ],
     "testPresets": [
@@ -115,7 +228,8 @@
             "name": "base-test",
             "hidden": true,
             "output": {
-                "outputOnFailure": true
+                "outputOnFailure": true,
+                "outputJUnitFile": "${sourceDir}/build/${presetName}/Testing/results.xml"
             },
             "execution": {
                 "noTestsAction": "error"
@@ -124,58 +238,87 @@
         {
             "name": "debug",
             "inherits": "base-test",
-            "configurePreset": "debug",
-            "output": {
-                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
-            }
+            "configurePreset": "debug"
         },
         {
             "name": "release",
             "inherits": "base-test",
-            "configurePreset": "release",
-            "output": {
-                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
-            }
+            "configurePreset": "release"
         },
         {
             "name": "relwithdebinfo",
             "inherits": "base-test",
-            "configurePreset": "relwithdebinfo",
-            "output": {
-                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
-            }
+            "configurePreset": "relwithdebinfo"
         },
         {
             "name": "asan",
             "inherits": "base-test",
-            "configurePreset": "asan",
-            "output": {
-                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
-            }
+            "configurePreset": "asan"
         },
         {
             "name": "ubsan",
             "inherits": "base-test",
-            "configurePreset": "ubsan",
-            "output": {
-                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
-            }
+            "configurePreset": "ubsan"
         },
         {
             "name": "tsan",
             "inherits": "base-test",
-            "configurePreset": "tsan",
-            "output": {
-                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
-            }
+            "configurePreset": "tsan"
         },
         {
             "name": "ci",
             "inherits": "base-test",
-            "configurePreset": "ci",
-            "output": {
-                "outputJUnitFile": "${sourceDir}/build/${configurePresetName}/Testing/results.xml"
-            }
+            "configurePreset": "ci"
+        },
+        {
+            "name": "ci-unit",
+            "inherits": "base-test",
+            "configurePreset": "ci-unit"
+        },
+        {
+            "name": "execution",
+            "inherits": "base-test",
+            "configurePreset": "execution"
+        },
+        {
+            "name": "execution-asan",
+            "inherits": "base-test",
+            "configurePreset": "execution-asan"
+        },
+        {
+            "name": "execution-ubsan",
+            "inherits": "base-test",
+            "configurePreset": "execution-ubsan"
+        },
+        {
+            "name": "execution-tsan",
+            "inherits": "base-test",
+            "configurePreset": "execution-tsan"
+        },
+        {
+            "name": "workflow-sync",
+            "inherits": "base-test",
+            "configurePreset": "workflow-sync"
+        },
+        {
+            "name": "workflow-execution",
+            "inherits": "base-test",
+            "configurePreset": "workflow-execution"
+        },
+        {
+            "name": "workflow-asan",
+            "inherits": "base-test",
+            "configurePreset": "workflow-asan"
+        },
+        {
+            "name": "workflow-ubsan",
+            "inherits": "base-test",
+            "configurePreset": "workflow-ubsan"
+        },
+        {
+            "name": "workflow-tsan",
+            "inherits": "base-test",
+            "configurePreset": "workflow-tsan"
         }
     ],
     "workflowPresets": [

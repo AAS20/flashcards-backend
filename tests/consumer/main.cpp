@@ -2,9 +2,12 @@
 
 #include <expected>
 #include <meta>
+#include <optional>
+#include <vector>
 #include <string>
 
 import cqrs;
+import errors;
 import serialization;
 import validation;
 
@@ -24,6 +27,17 @@ Query
     ]]
     std::string value;
 };
+
+enum class[[= errors::ErrorDomain{ "consumer" }]]
+ExampleCode
+{
+    absent[[
+        = errors::Name{ "absent" },
+        = errors::Category::notFound
+    ]] = 5
+};
+
+static_assert( errors::descriptor( ExampleCode::absent )->name == "absent" );
 
 struct Context
 {

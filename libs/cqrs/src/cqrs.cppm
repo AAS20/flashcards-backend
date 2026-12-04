@@ -1,4 +1,5 @@
 module;
+#include <array>
 #include <cstddef>
 #include <meta>
 #include <type_traits>
@@ -11,9 +12,16 @@ export import :cache;
 export import :reflection;
 export import :registry;
 export import :ordering;
+export import :effective;
 
 export namespace cqrs
 {
+
+struct PolicyInvocation
+{
+    std::meta::info implementation;
+    std::meta::info value;
+};
 
 /// A reflection-based mediator bound to one catalog, context type and set of reachable roots.
 template
@@ -22,61 +30,47 @@ template
     typename Context,
     std::meta::info... Roots
 >
-class Mediator;
-
-template
-<
-    typename Context,
-    std::meta::info... Roots,
-    typename... Requests
->
-class Mediator< Catalog< Requests... >, Context, Roots... >
+class Mediator
 {
-    using Info = std::meta::info;
-
-    using Registry = detail::Registry< Catalog< Requests... >, Context, Roots... >;
+    using Info     = std::meta::info;
+    using Registry = detail::Registry< Requests, Context, Roots... >;
     static_assert( sizeof( Registry ) > 0 );
-
-    template
-    <
-        Info Entity,
-        std::size_t Position,
-        typename Request
-    >
-    static typename Request::result_type pipeline
-    (
-        Context &context,
-        Request &request
-    )
-    {
-        if constexpr( Position == Registry::behaviors_.size() )
-        {
-            return detail::invoke< Entity >( context, request );
-        }
-        else
-        {
-            constexpr auto behavior = Registry::behaviors_[Position].entity;
-            using B                 = [:behavior:];
-            using Policy            = typename B::policy_type;
-            constexpr auto count    = std::meta::annotations_of_with_type( Entity, ^^Policy ).size();
-            if constexpr( count == 0 )
-            {
-                return pipeline< Entity, Position + 1 >( context, request );
-            }
-            else
-            {
-                constexpr auto policy =
-                    std::meta::extract< Policy >( std::meta::annotations_of_with_type( Entity, ^^Policy ).front() );
-                const auto next = [&context, &request]
-                {
-                    return pipeline< Entity, Position + 1 >( context, request );
-                };
-                return B{}.handle( request, context, next, policy );
-            }
-        }
-    }
+    using Resolver = typename Registry::Resolver;
 
 public:
+    static constexpr auto requestCount = Registry::requestCount;
+
+    template< typename Request >
+    static constexpr bool contains = Registry::template contains< Request >;
+
+    template< typename Request >
+    static consteval Info handlerFor()
+    {
+        static_assert( contains< Request >, "cqrs: request outside catalog" );
+        return Registry::template handler< Request >();
+    }
+
+    template< typename Request >
+    static consteval auto policyPlan()
+    {
+        constexpr auto                             entity  = handlerFor< Request >();
+        constexpr auto                             plan    = Registry::template pipelineOrder< entity, Request >;
+        static constexpr auto                      indices = std::define_static_array( plan.positions );
+        std::array< PolicyInvocation, plan.count > result{};
+        std::size_t                                position = 0;
+        template for( constexpr auto index : indices )
+        {
+            if( position < plan.count )
+            {
+                constexpr auto binding = Registry::behaviors_[index];
+                using Behavior         = [:binding.entity:];
+                using Policy           = detail::BehaviorPolicyT< Behavior, binding.policy >;
+                result[position++] = { binding.entity, Registry::template selectedPolicy< entity, Request, Policy >() };
+            }
+        }
+        return result;
+    }
+
     explicit Mediator( Context &context )
         : context_( context )
     {
@@ -86,8 +80,8 @@ public:
     template< typename Request >
     typename Request::result_type send( Request request )
     {
-        static_assert( ( std::same_as< Request, Requests > || ... ), "cqrs: request outside catalog" );
-        return pipeline< Registry::template handler< Request >(), 0 >( context_, request );
+        static_assert( Registry::template contains< Request >, "cqrs: request outside catalog" );
+        return Registry::sendSynchronous( context_, request );
     }
 
     /// Calls subscribers in qualified-name order. Stops on the first recoverable failure.
@@ -95,6 +89,7 @@ public:
     template< typename Event >
     typename detail::NotificationResult< Event >::type publish( const Event &event )
     {
+        static_assert( Registry::template knownEvent< Event >(), "cqrs: publication of an unmarked notification" );
         using Result = typename detail::NotificationResult< Event >::type;
         static_assert
         (
@@ -105,14 +100,14 @@ public:
             std::define_static_array( Registry::template matches< Event, detail::Kind::notification >() );
         template for( constexpr auto entity : subscribers )
         {
-            using Actual = decltype( detail::invoke< entity >( context_, event ) );
+            using Actual = decltype( detail::invoke< entity, Resolver >( context_, event ) );
             if constexpr( std::is_void_v< Actual > )
             {
-                detail::invoke< entity >( context_, event );
+                detail::invoke< entity, Resolver >( context_, event );
             }
             else
             {
-                if( auto result = detail::invoke< entity >( context_, event ); !result )
+                if( auto result = detail::invoke< entity, Resolver >( context_, event ); !result )
                 {
                     return result;
                 }
@@ -124,5 +119,27 @@ public:
 private:
     Context &context_;
 };
+
+namespace detail
+{
+template< typename Config >
+struct AutoMediatorAdapter;
+
+template
+<
+    typename Context,
+    typename Options,
+    typename Dependencies,
+    std::meta::info... Roots
+>
+struct AutoMediatorAdapter< Configuration< Context, Discovery< Roots... >, Options, Dependencies > >
+{
+    using Inventory = [:automaticCatalog< Options, Dependencies, Roots... >():];
+    using type      = Mediator< Inventory, Context, Roots... >;
+};
+}
+
+template< typename Config >
+using AutoMediator = typename detail::AutoMediatorAdapter< Config >::type;
 
 } // namespace cqrs

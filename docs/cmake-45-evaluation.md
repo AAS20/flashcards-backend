@@ -39,3 +39,13 @@
 [Release notes](https://cmake.org/cmake/help/v4.5/release/4.5.html) ·
 [C++ modules](https://cmake.org/cmake/help/v4.5/manual/cmake-cxxmodules.7.html) ·
 [CTest](https://cmake.org/cmake/help/v4.5/manual/ctest.1.html)
+
+### Дополнение: проверяемая подготовка тестов
+
+Проверенный Ninja действительно предоставляет `test_prep/<имя>` для
+тестов, объявленных в CMake. Отдельная
+`flashcards-test-discovery` собирает GoogleTest-бинарник, когда имена
+генерируются при запуске CTest; общие зависимости каталога не
+подтягивают его для каждого выбранного статического теста.
+Опциональные конфигурации исполнения и графов используют свои каталоги,
+не переиспользуют BMI и сохраняют CMake Presets schema 13.

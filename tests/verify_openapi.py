@@ -1,5 +1,6 @@
 """Check deterministic generation, route references and important wire-schema constraints."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -11,12 +12,17 @@ with tempfile.TemporaryDirectory(prefix="openapi-check-") as work:
     for output in outputs:
         subprocess.run([binary, template, output], check=True)
     assert outputs[0].read_bytes() == outputs[1].read_bytes(), "Generation is not deterministic"
+    os.utime(outputs[0], ns=(1_000_000_000, 1_000_000_000))
+    unchanged = outputs[0].stat().st_mtime_ns
+    subprocess.run([binary, template, outputs[0]], check=True)
+    assert outputs[0].stat().st_mtime_ns == unchanged, "An unchanged document was rewritten"
+
     assert Path(checked_in).read_bytes() == outputs[0].read_bytes(), "Regenerate docs/site/openapi.yaml"
     document = json.loads(outputs[0].read_text())
 
-operations = json.loads(Path(template).read_text())
+assert "paths" not in json.loads(Path(template).read_text())
 assert document["openapi"] == "3.1.0"
-assert document["paths"] == operations["paths"]
+assert document["paths"] == json.loads(Path(checked_in).read_text())["paths"]
 methods = {"get", "post", "put", "delete", "patch", "head", "options", "trace"}
 assert sum(len(methods & item.keys()) for item in document["paths"].values()) == 14
 schemas = document["components"]["schemas"]

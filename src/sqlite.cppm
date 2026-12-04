@@ -21,6 +21,7 @@ public:
 
     std::vector< Deck >   listDecks() override;
     std::optional< Deck > findDeck( Id id ) override;
+    bool                  deckExists( Id id ) override;
     Deck                  insertDeck
     (
         std::string_view name,
@@ -63,6 +64,7 @@ public:
     ) override;
     void                        removeReviews( Id cardId ) override;
     std::vector< CardProgress > listProgress( Id deckId ) override;
+    Statistics                  statistics( Id deckId ) override;
 
 private:
     struct Close

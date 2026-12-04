@@ -7,51 +7,7 @@
 #include <string>
 #include <utility>
 
-import flashcards.presentation.dto;
-import serialization;
-
-namespace
-{
-
-template< typename Dto, json::Direction Mode = json::Direction::output >
-void add
-(
-    Json::Value &schemas,
-    const char  *name
-)
-{
-    auto generated = json::schema_of< Dto, Mode >( flashcards::wire::SchemaHints{ Mode } );
-    if( !generated )
-    {
-        throw std::runtime_error( "Cannot generate schema for " + std::string( name ) );
-    }
-    schemas[name] = std::move( *generated );
-}
-
-void generate( Json::Value &document )
-{
-    using namespace flashcards::wire;
-    auto &schemas = document["components"]["schemas"];
-    add< DeckInput, json::Direction::input >( schemas, "DeckInput" );
-    add< CardInput, json::Direction::input >( schemas, "CardInput" );
-    add< ReviewInput, json::Direction::input >( schemas, "ReviewInput" );
-    add< Deck >( schemas, "Deck" );
-    add< Card >( schemas, "Card" );
-    add< Review >( schemas, "Review" );
-    add< Statistics >( schemas, "Statistics" );
-    add< Error >( schemas, "Error" );
-    add< Health >( schemas, "Health" );
-
-    // Operations can continue to use shared components for identifiers and formats.
-    schemas["PositiveInteger"]           = schemas["Deck"]["properties"]["id"];
-    schemas["Timestamp"]                 = schemas["Deck"]["properties"]["created_at"];
-    schemas["Timestamp"]["description"]  = "ISO 8601, UTC, формируется сервером";
-    schemas["RequestId"]                 = schemas["ReviewInput"]["properties"]["request_id"];
-    schemas["RequestId"]["description"]  = "UUID действия. Сервер приводит шестнадцатеричные буквы к нижнему регистру.";
-    schemas["Statistics"]["description"] = "total = new_count + remembered_count + forgotten_count.";
-}
-
-} // namespace
+import flashcards.tools.openapi;
 
 int main
 (
@@ -61,7 +17,7 @@ int main
 {
     if( argc != 3 )
     {
-        std::cerr << "Usage: flashcards-openapi OPERATIONS_JSON OUTPUT_YAML\n";
+        std::cerr << "Usage: flashcards-openapi DOCUMENT_JSON OUTPUT_YAML\n";
         return 2;
     }
     try
@@ -69,25 +25,41 @@ int main
         std::ifstream source( argv[1] );
         if( !source )
         {
-            throw std::runtime_error( "Cannot open OpenAPI operation metadata" );
+            throw std::runtime_error( "Cannot open OpenAPI document metadata" );
         }
         Json::CharReaderBuilder parser;
         Json::Value             document;
         if( !Json::parseFromStream( parser, source, &document, nullptr ) || !document.isObject() )
         {
-            throw std::runtime_error( "Invalid OpenAPI operation metadata" );
+            throw std::runtime_error( "Invalid OpenAPI document metadata" );
         }
-        generate( document );
+        flashcards::documentation::populate( document );
         Json::StreamWriterBuilder writer;
         writer["indentation"] = "  ";
         writer["emitUTF8"]    = true;
-        std::ofstream      output( argv[2] );
+        std::ostringstream bytes;
         std::istringstream formatted( Json::writeString( writer, document ) );
         for( std::string line; std::getline( formatted, line ); )
         {
             line.erase( line.find_last_not_of( " \t" ) + 1 );
-            output << line << '\n';
+            bytes << line << '\n';
         }
+        const auto generated = std::move( bytes ).str();
+        {
+            std::ifstream existing( argv[2], std::ios::binary );
+            if( existing )
+            {
+                std::ostringstream previous;
+                previous << existing.rdbuf();
+                if( previous.str() == generated )
+                {
+                    return 0; // Do not invalidate downstream builds for identical bytes.
+                }
+            }
+        }
+        std::ofstream output( argv[2], std::ios::binary | std::ios::trunc );
+        output << generated;
+        output.close();
         if( !output )
         {
             throw std::runtime_error( "Cannot write OpenAPI document" );

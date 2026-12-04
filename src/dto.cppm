@@ -1,15 +1,20 @@
 module;
 #include <json/json.h>
 
+#include <expected>
 #include <map>
 #include <meta>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 export module flashcards.presentation.dto;
+import reflection;
+import http.descriptors;
+import mapping;
 import flashcards.application.requests;
 import serialization;
 import validation;
@@ -24,199 +29,244 @@ struct HealthStatus
 {
 };
 
-struct[[= json::Deserializable{}]]
+struct[[
+    = json::Deserializable{},
+    = ::http::SchemaName{ "DeckInput" }
+]]
 DeckInput
 {
     [[
         = json::Required{},
-        = validation::Custom< rules::DeckName >{}
+        = validation::Use< rules::DeckNameRules >{}
     ]]
     std::string name;
     [[
         = json::Default{ json::FixedString{ "" } },
-        = validation::Custom< rules::DeckDescription >{}
+        = validation::Use< rules::DeckDescriptionRules >{}
     ]]
     std::string             description;
 };
 
-struct[[= json::Deserializable{}]]
+struct[[
+    = json::Deserializable{},
+    = ::http::SchemaName{ "CardInput" }
+]]
 CardInput
 {
     [[
         = json::Required{},
-        = validation::Custom< rules::CardText >{}
+        = validation::Use< rules::CardTextRules >{}
     ]]
     std::string question;
     [[
         = json::Required{},
-        = validation::Custom< rules::CardText >{}
+        = validation::Use< rules::CardTextRules >{}
     ]]
     std::string answer;
 };
 
-struct[[= json::Deserializable{}]]
+struct[[
+    = json::Deserializable{},
+    = ::http::SchemaName{ "ReviewInput" }
+]]
 ReviewInput
 {
     [[
         = json::Required{},
-        = validation::Custom< rules::Uuid >{},
+        = validation::Use< rules::UuidRules >{},
         = json::Name( "request_id" )
     ]]
-    std::string requestId;
+    std::string                            requestId;
     [[
         = json::Required{},
-        = validation::Custom< rules::Identifier >{}
+        = validation::Use< rules::IdentifierRules >{}
     ]]
-    Id                                  revision;
+    Id revision;
     [[= json::Required{}]]
-    bool remembered;
+    bool                                                remembered;
 };
 
 struct[[
     = json::Serializable{},
-    = json::ExplicitFields{}
+    = json::ExplicitFields{},
+    = mapping::Mappable{},
+    = mapping::ExplicitFields{},
+    = ::http::SchemaName{ "Deck" }
 ]]
 Deck
 {
     [[
         = json::Field{},
-        = validation::Custom< rules::Identifier >{}
+        = mapping::Field{},
+        = validation::Use< rules::IdentifierRules >{}
     ]]
-    Id                    id;
+    Id        id;
     [[
         = json::Field{},
-        = validation::Custom< rules::DeckName >{}
+        = mapping::Field{},
+        = validation::Use< rules::DeckNameRules >{}
     ]]
-    std::string_view        name;
+    std::string name;
     [[
         = json::Field{},
-        = validation::Custom< rules::DeckDescription >{}
+        = mapping::Field{},
+        = validation::Use< rules::DeckDescriptionRules >{}
     ]]
-    std::string_view description;
+    std::string                              description;
     [[
         = json::Field{},
+        = mapping::Field{},
         = Timestamp{},
         = json::Name( "created_at" )
     ]]
-    std::string_view      createdAt;
+    std::string createdAt;
     [[
         = json::Field{},
+        = mapping::Field{},
         = Timestamp{},
         = json::Name( "updated_at" )
     ]]
-    std::string_view      updatedAt;
+    std::string updatedAt;
 };
 
 struct[[
     = json::Serializable{},
-    = json::ExplicitFields{}
+    = json::ExplicitFields{},
+    = mapping::Mappable{},
+    = mapping::ExplicitFields{},
+    = ::http::SchemaName{ "Card" }
 ]]
 Card
 {
     [[
         = json::Field{},
-        = validation::Custom< rules::Identifier >{}
+        = mapping::Field{},
+        = validation::Use< rules::IdentifierRules >{}
     ]]
-    Id                            id;
+    Id        id;
     [[
         = json::Field{},
-        = validation::Custom< rules::Identifier >{},
+        = mapping::Field{},
+        = validation::Use< rules::IdentifierRules >{},
         = json::Name( "deck_id" )
     ]]
-    Id deckId;
+    Id                                                                                              deckId;
     [[
         = json::Field{},
-        = validation::Custom< rules::CardText >{}
+        = mapping::Field{},
+        = validation::Use< rules::CardTextRules >{}
     ]]
-    std::string_view                question;
+    std::string question;
     [[
         = json::Field{},
-        = validation::Custom< rules::CardText >{}
+        = mapping::Field{},
+        = validation::Use< rules::CardTextRules >{}
     ]]
-    std::string_view                answer;
+    std::string answer;
     [[
         = json::Field{},
-        = validation::Custom< rules::Identifier >{}
+        = mapping::Field{},
+        = validation::Use< rules::IdentifierRules >{}
     ]]
-    Id                            revision;
+    Id        revision;
     [[
         = json::Field{},
+        = mapping::Field{},
         = Timestamp{},
         = json::Name( "created_at" )
     ]]
-    std::string_view              createdAt;
+    std::string createdAt;
     [[
         = json::Field{},
+        = mapping::Field{},
         = Timestamp{},
         = json::Name( "updated_at" )
     ]]
-    std::string_view              updatedAt;
+    std::string updatedAt;
 };
 
 struct[[
     = json::Serializable{},
-    = json::ExplicitFields{}
+    = json::ExplicitFields{},
+    = mapping::Mappable{},
+    = mapping::ExplicitFields{},
+    = ::http::SchemaName{ "Review" }
 ]]
 Review
 {
     [[
         = json::Field{},
-        = validation::Custom< rules::Identifier >{}
+        = mapping::Field{},
+        = validation::Use< rules::IdentifierRules >{}
     ]]
-    Id                            id;
+    Id         id;
     [[
         = json::Field{},
-        = validation::Custom< rules::Identifier >{},
+        = mapping::Field{},
+        = validation::Use< rules::IdentifierRules >{},
         = json::Name( "card_id" )
     ]]
-    Id cardId;
+    Id                                                                                               cardId;
     [[
         = json::Field{},
-        = validation::Custom< rules::Uuid >{},
+        = mapping::Field{},
+        = validation::Use< rules::UuidRules >{},
         = json::Name( "request_id" )
     ]]
-    std::string_view                                             requestId;
-    [[= json::Field{}]]
-    bool                                                                         remembered;
+    std::string                                                                                      requestId;
     [[
         = json::Field{},
+        = mapping::Field{}
+    ]]
+    bool                                                      remembered;
+    [[
+        = json::Field{},
+        = mapping::Field{},
         = Timestamp{},
         = json::Name( "reviewed_at" )
     ]]
-    std::string_view             reviewedAt;
+    std::string reviewedAt;
 };
 
 struct[[
     = json::Serializable{},
-    = json::ExplicitFields{}
+    = json::ExplicitFields{},
+    = mapping::Mappable{},
+    = mapping::ExplicitFields{},
+    = ::http::SchemaName{ "Statistics" }
 ]]
 Statistics
 {
     [[
         = json::Field{},
+        = mapping::Field{},
         = validation::NonNegative{}
     ]]
-    Id                                     total;
+    Id                              total;
     [[
         = json::Field{},
+        = mapping::Field{},
         = validation::NonNegative{},
         = json::Name( "new_count" )
     ]]
-    Id        newCount;
+    Id newCount;
     [[
         = json::Field{},
+        = mapping::Field{},
         = validation::NonNegative{},
         = json::Name( "remembered_count" )
     ]]
     Id rememberedCount;
     [[
         = json::Field{},
+        = mapping::Field{},
         = validation::NonNegative{},
         = json::Name( "forgotten_count" )
     ]]
     Id  forgottenCount;
     [[
         = json::Field{},
+        = mapping::Field{},
         = validation::NonNegative{},
         = json::Name( "review_count" )
     ]]
@@ -225,7 +275,8 @@ Statistics
 
 struct[[
     = json::Serializable{},
-    = json::ExplicitFields{}
+    = json::ExplicitFields{},
+    = ::http::SchemaName{ "Health" }
 ]]
 Health
 {
@@ -238,14 +289,15 @@ Health
 
 struct[[
     = json::Serializable{},
-    = json::ExplicitFields{}
+    = json::ExplicitFields{},
+    = ::http::SchemaName{ "Error" }
 ]]
 Error
 {
     [[= json::Field{}]]
-    std::string_view                                                              code;
+    std::string                                                                   code;
     [[= json::Field{}]]
-    std::string_view                                                              message;
+    std::string                                                                   message;
     [[
         = json::Field{},
         = json::OmitIfNull{}
@@ -275,48 +327,58 @@ struct SchemaHints
             {
                 schema["const"] = "ok";
             }
-            else if constexpr( type == ^^validation::NonNegative )
+        }
+        template for( constexpr auto annotation : validation::normalizedRules< Field > )
+        {
+            applyRule< annotation >( schema );
+        }
+    }
+
+    template< std::meta::info Annotation >
+    void applyRule( Json::Value &schema ) const
+    {
+        using namespace std::meta;
+        constexpr auto type = dealias( remove_cv( type_of( Annotation ) ) );
+        if constexpr( type == ^^validation::NonNegative )
+        {
+            schema["minimum"] = 0;
+        }
+        else if constexpr( has_template_arguments( type ) )
+        {
+            if constexpr( template_of( type ) == ^^validation::Custom )
             {
-                schema["minimum"] = 0;
-            }
-            else if constexpr( has_template_arguments( type ) )
-            {
-                if constexpr( template_of( type ) == ^^validation::Custom )
+                using Rule = [:template_arguments_of( type ).front():];
+                if constexpr( requires {
+                                  Rule::maxLength;
+                                  Rule::required;
+                              } )
                 {
-                    using Rule = [:template_arguments_of( type ).front():];
-                    if constexpr( requires {
-                                      Rule::maxLength;
-                                      Rule::required;
-                                  } )
+                    if( direction == json::Direction::input && Rule::required )
                     {
-                        if( direction == json::Direction::input && Rule::required )
-                        {
-                            schema["x-normalizedMaxLength"] = Json::UInt64( Rule::maxLength );
-                            schema["description"]           = "Длина проверяется после удаления внешних пробелов";
-                        }
-                        else
-                        {
-                            schema["maxLength"] = Json::UInt64( Rule::maxLength );
-                        }
-                        if constexpr( Rule::required )
-                        {
-                            schema["minLength"] = 1;
-                        }
+                        schema["x-normalizedMaxLength"] = Json::UInt64( Rule::maxLength );
+                        schema["description"]           = "Длина проверяется после удаления внешних пробелов";
                     }
-                    else if constexpr( requires {
-                                           Rule::minimum;
-                                           Rule::maximum;
-                                       } )
+                    else
                     {
-                        schema["minimum"] = Json::Int64( Rule::minimum );
-                        schema["maximum"] = Json::Int64( Rule::maximum );
+                        schema["maxLength"] = Json::UInt64( Rule::maxLength );
                     }
-                    else if constexpr( type == ^^validation::Custom< rules::Uuid > )
+                    if constexpr( Rule::required )
                     {
-                        schema["format"] = "uuid";
-                        schema["pattern"] =
-                            "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
+                        schema["minLength"] = 1;
                     }
+                }
+                else if constexpr( requires {
+                                       Rule::minimum;
+                                       Rule::maximum;
+                                   } )
+                {
+                    schema["minimum"] = Json::Int64( Rule::minimum );
+                    schema["maximum"] = Json::Int64( Rule::maximum );
+                }
+                else if constexpr( type == ^^validation::Custom< rules::Uuid > )
+                {
+                    schema["format"]  = "uuid";
+                    schema["pattern"] = "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
                 }
             }
         }
@@ -325,71 +387,126 @@ struct SchemaHints
 
 } // namespace flashcards::wire
 
-namespace flashcards::wire::detail
-{
-
-template< typename Source, std::meta::info Member >
-consteval auto correspondingMember()
-{
-    using namespace std::meta;
-    for( const auto candidate : nonstatic_data_members_of( ^^Source, access_context::unprivileged() ) )
-    {
-        if( identifier_of( candidate ) == identifier_of( Member ) )
-        {
-            return candidate;
-        }
-    }
-    throw "Flashcards wire field does not exist in application result";
-}
-
-template< typename Target, typename Source >
-Target view( const Source &data )
-{
-    using namespace std::meta;
-    Target                output{};
-    static constexpr auto members =
-        std::define_static_array( nonstatic_data_members_of( ^^Target, access_context::unprivileged() ) );
-    template for( constexpr auto member : members )
-    {
-        constexpr auto from = correspondingMember< Source, member >();
-        output.[:member:]   = data.[:from:];
-    }
-    return output;
-}
-
-} // namespace flashcards::wire::detail
-
 export namespace flashcards::wire
 {
 
-/// Output projections borrow string storage from the application result during serialization.
+/// Opt-in adapter for the underlying scalar; raw HTTP DTOs remain unchanged.
+template< typename Strong >
+struct ValidatedScalarCodec
+{
+    using Value = typename Strong::underlying_type;
+
+    static json::Result< Json::Value > serialize( const Strong &value )
+    {
+        return json::serialize( value.get() );
+    }
+
+    static json::Result< Strong > deserialize( const Json::Value &input )
+    {
+        auto decoded = json::deserialize< Value >( input );
+        if( !decoded )
+        {
+            return std::unexpected( std::move( decoded.error() ) );
+        }
+        auto checked = Strong::create( std::move( *decoded ) );
+        if( checked )
+        {
+            return std::move( *checked );
+        }
+        json::Error issues;
+        for( auto &issue : checked.error() )
+        {
+            issues.push_back( { json::Code::custom, std::move( issue.path ), {}, {}, std::move( issue.message ) } );
+        }
+        return std::unexpected( std::move( issues ) );
+    }
+
+    static Json::Value schema( json::Direction direction )
+    {
+        auto underlying = direction == json::Direction::input ? json::schema_of< Value, json::Direction::input >()
+                                                              : json::schema_of< Value, json::Direction::output >();
+        if( !underlying )
+        {
+            throw std::logic_error( "Strong value scalar schema is unavailable" );
+        }
+        const SchemaHints hints{ direction };
+        template for( constexpr auto annotation : validation::normalizedGroupRules< typename Strong::rule_group > )
+        {
+            hints.template applyRule< annotation >( *underlying );
+        }
+        return std::move( *underlying );
+    }
+};
+
 inline Deck project( const flashcards::Deck &value )
 {
-    return detail::view< Deck >( value );
+    return mapping::project< Deck >( value );
 }
 inline Card project( const flashcards::Card &value )
 {
-    return detail::view< Card >( value );
+    return mapping::project< Card >( value );
 }
 inline Review project( const flashcards::Review &value )
 {
-    return detail::view< Review >( value );
+    return mapping::project< Review >( value );
 }
 inline Statistics project( const flashcards::Statistics &value )
 {
-    return detail::view< Statistics >( value );
+    return mapping::project< Statistics >( value );
 }
 
 template< typename T >
 auto project( const std::vector< T > &values )
 {
-    std::vector< decltype( project( std::declval< const T & >() ) ) > result;
-    result.reserve( values.size() );
-    for( const auto &value : values )
-    {
-        result.push_back( project( value ) );
-    }
-    return result;
+    using Output = decltype( project( std::declval< const T & >() ) );
+    return mapping::project< std::vector< Output > >( values );
+}
+
+inline CreateDeck createDeck( const DeckInput &input )
+{
+    return mapping::project< CreateDeck >( input );
+}
+
+// Route identifiers are authoritative; projection explicitly ignores these members.
+inline UpdateDeck updateDeck
+(
+    Id              id,
+    const DeckInput &input
+)
+{
+    auto request = mapping::project< UpdateDeck >( input );
+    request.id   = id;
+    return request;
+}
+inline CreateCard createCard
+(
+    Id              deckId,
+    const CardInput &input
+)
+{
+    auto request   = mapping::project< CreateCard >( input );
+    request.deckId = deckId;
+    return request;
+}
+inline UpdateCard updateCard
+(
+    Id              id,
+    const CardInput &input
+)
+{
+    auto request = mapping::project< UpdateCard >( input );
+    request.id   = id;
+    return request;
+}
+inline AddReview addReview
+(
+    Id                cardId,
+    const ReviewInput &input
+)
+{
+    auto request   = mapping::project< AddReview >( input );
+    request.cardId = cardId;
+    return request;
 }
 
 } // namespace flashcards::wire

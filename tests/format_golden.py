@@ -33,6 +33,30 @@ def main(formatter, clang):
                         fromfile=expected_path.name, tofile=f"{fixture.name} ({attempt} pass)",
                     )), end="", file=sys.stderr)
                     success = False
+        source = work / "unsafe.cpp"
+        original = b"int guarded() { return 7; }\n"
+        source.write_bytes(original)
+        unsafe_formatter = work / "unsafe-formatter"
+        unsafe_formatter.write_text("#!/bin/sh\nprintf '%s\\n' 'int guarded() { return 8; }'\n")
+        unsafe_formatter.chmod(0o700)
+        try:
+            format_cpp(source, str(unsafe_formatter), clang)
+        except ValueError as error:
+            if "changed tokens" not in str(error) or source.read_bytes() != original:
+                raise
+        else:
+            raise RuntimeError("The formatter accepted a change to the original tokens.")
+        # In a raw literal, whitespace is application data, not a layout gap.
+        raw = b'const char *sql = R"q(SELECT  1)q";\n'
+        source.write_bytes(raw)
+        unsafe_formatter.write_text("#!/bin/sh\nsed 's/SELECT  1/SELECT 1/' \"$1\"\n")
+        try:
+            format_cpp(source, str(unsafe_formatter), clang)
+        except ValueError as error:
+            if "changed tokens" not in str(error) or source.read_bytes() != raw:
+                raise
+        else:
+            raise RuntimeError("The formatter accepted a change inside a raw literal.")
     return 0 if success else 1
 
 

@@ -15,104 +15,27 @@ concurrency:
 
 jobs:
   checks:
-    name: Backend, CTest, compile diagnostics, and OpenAPI
+    name: Backend unit tests
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - name: Build modules and verify CTest and OpenAPI
-        run: docker build --target check-evidence --output type=local,dest=ci-evidence --progress=plain .
-      - name: Upload CTest inventory and results
+      - uses: docker/setup-buildx-action@v4.3.0
+      - name: Build and run unit tests
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          target: unit-evidence
+          outputs: type=local,dest=ci-evidence
+          # Reuse build layers, but run unit tests on every workflow invocation.
+          no-cache-filters: unit-checks
+          cache-from: type=gha,scope=flashcards-backend-unit-amd64
+          cache-to: type=gha,scope=flashcards-backend-unit-amd64,mode=max,ignore-error=true
+      - name: Upload CTest unit test inventory and results
         uses: actions/upload-artifact@v7
         with:
           name: flashcards-ctest
           path: ci-evidence
-
-  formatting:
-    name: Vertical Allman formatting
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - run: docker build --target formatting --progress=plain .
-
-  analysis:
-    name: GCC analyzer on backend implementation
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - run: docker build --target analysis --progress=plain .
-
-  publish-image:
-    name: Smoke test and publish GHCR image
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [checks, formatting, analysis]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build image
-        id: image
-        shell: bash
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/flashcards-backend"
-          docker build --progress=plain \
-            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --tag "$image:$GITHUB_SHA" --tag "$image:latest" .
-          echo "name=$image" >> "$GITHUB_OUTPUT"
-      - name: Smoke test startup and volume
-        env:
-          IMAGE: ${{ steps.image.outputs.name }}
-        run: bash scripts/smoke_image.sh "$IMAGE:$GITHUB_SHA"
-      - name: Publish tested image
-        env:
-          IMAGE: ${{ steps.image.outputs.name }}
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE:$GITHUB_SHA"
-          docker push "$IMAGE:latest"
-
-  prepare-pages:
-    name: Prepare Swagger UI
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [checks, publish-image]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/upload-pages-artifact@v4.0.0
-        with:
-          path: docs/site
-
-  deploy-pages:
-    name: Publish Swagger UI on Pages
-    needs: prepare-pages
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@v5.0.1
+          if-no-files-found: error

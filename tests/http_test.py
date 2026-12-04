@@ -26,7 +26,8 @@ class ApiTest(unittest.TestCase):
         with socket.socket() as reservation:
             reservation.bind(("127.0.0.1", 0))
             self.port = reservation.getsockname()[1]
-        log = open(Path(temp.name) / "server.log", "w+b")
+        self.server_log = Path(temp.name) / "server.log"
+        log = open(self.server_log, "w+b")
         self.addCleanup(log.close)
         self.server = subprocess.Popen(
             [str(BINARY)],
@@ -227,6 +228,78 @@ class ApiTest(unittest.TestCase):
         self.assertEqual(self.expect(204, "DELETE", card_url), b"")
         self.assertEqual(self.expect(204, "DELETE", deck_url), b"")
         self.assertEqual(set(self.expect(404, "GET", card_url)), {"code", "message"})
+
+    def test_reflected_route_binding_parity(self):
+        deck = self.expect(201, "POST", "/api/decks", {"name": "  Boundaries 🦊  ", "description": "  keep spaces  "})
+        self.assertEqual(deck["name"], "Boundaries 🦊")
+        self.assertEqual(deck["description"], "  keep spaces  ")
+        deck_id = deck["id"]
+        path = f"/api/decks/{deck_id}"
+        json_header = {"Content-Type": "application/json"}
+        for token in ("0", "-1", "letters", "9007199254740992", "999999999999999999999999"):
+            rejected = self.expect(400, "GET", "/api/decks/" + token)
+            self.assertIn("id", rejected["fields"])
+        self.assertEqual(self.expect(200, "GET", f"/api/decks/00{deck_id}"), deck)
+
+        bad_path = self.expect(400, "PUT", "/api/decks/0", raw=b"not json", headers={"Content-Type": "text/plain"})
+        self.assertIn("id", bad_path["fields"])
+        self.expect(415, "PUT", path, raw=b"not json", headers={"Content-Type": "text/plain"})
+        for raw in (b"{", b'{"name":"a","name":"b"}', b'{"name":"a"} true', b'["a"]', b"null",
+                    b'{"name":"\\u0000"}', b'{"name":"\xff"}'):
+            self.expect(400, "POST", "/api/decks", raw=raw, headers=json_header)
+        self.expect(400, "POST", "/api/decks", {"name": "🦊" * 101})
+        self.assertEqual(self.expect(200, "GET", "/api/decks"), [deck])
+
+        study = path + "/study"
+        for query in ("", "?mode=", "?mode=absent"):
+            response = self.expect(400, "GET", study + query)
+            self.assertIn("mode", response["fields"])
+        self.assertEqual(self.expect(200, "GET", study + "?mode=%61ll"), [])
+        for query in ("?mode=all&mode=unlearned", "?mode=unlearned&mode=unsupported",
+                      "?mode=unsupported&mode=all", "?mode=%2561ll"):
+            self.request("GET", study + query)  # Compare exact legacy Drogon parameter selection.
+
+        status, headers, body = self.request("HEAD", path)
+        self.assertEqual(status, 405)
+        self.assertEqual(body, b"")
+        self.assertEqual(headers["Allow"], "GET, PUT, DELETE, OPTIONS")
+        self.expect(405, "PATCH", path)
+        self.expect(404, "GET", "/api/route-that-is-not-registered")
+        self.request("GET", path + "/")
+        self.request("GET", path.replace("/decks/", "/DECKS/"))
+        self.request("GET", path.replace("/decks/", "/%64ecks/"))
+
+        preflight = {"Origin": LOCAL_ORIGIN, "Access-Control-Request-Method": "PUT",
+                     "Access-Control-Request-Headers": "Content-Type",
+                     "Access-Control-Request-Private-Network": "true"}
+        actual, headers, body = self.request("OPTIONS", path, headers=preflight)
+        self.assertEqual((actual, body), (204, b""))
+        self.assertEqual(headers["Access-Control-Allow-Private-Network"], "true")
+        self.assertEqual(headers["Access-Control-Allow-Methods"], "GET, PUT, DELETE, OPTIONS")
+        self.expect(403, "OPTIONS", path, headers={**preflight, "Access-Control-Request-Headers": "X-Not-Allowed"})
+        self.expect(405, "OPTIONS", path, headers={**preflight, "Access-Control-Request-Method": "PATCH"})
+        status, response_headers, _ = self.request("GET", "/health", headers={
+            "Authorization": "Bearer synthetic-not-a-credential", "Cookie": "example=synthetic-cookie"
+        })
+        self.assertEqual(status, 200)
+        request_id = response_headers["X-Request-ID"]
+        matched = []
+        deadline = time.monotonic() + 2
+        while not matched and time.monotonic() < deadline:
+            text = self.server_log.read_text(encoding="utf-8", errors="replace")
+            matched = [json.loads(line) for line in text.splitlines()
+                       if line.startswith("{") and request_id in line]
+            if not matched:
+                time.sleep(0.01)
+        self.assertEqual(len(matched), 1)
+        self.assertEqual(matched[0]["request_id"], request_id)
+        self.assertEqual(matched[0]["path"], "/health")
+        self.assertEqual(matched[0]["method"], "GET")
+        self.assertEqual(matched[0]["status"], 200)
+        self.assertNotIn("synthetic-not-a-credential", text)
+        self.assertNotIn("synthetic-cookie", text)
+        self.expect(204, "DELETE", path)
+        self.assertEqual(self.expect(200, "GET", "/api/decks"), [])
 
     def test_cors_and_database_outage(self):
         preflight = {

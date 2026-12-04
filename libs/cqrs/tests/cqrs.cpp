@@ -73,6 +73,27 @@ void checkConcurrentInvalidation()
 int main()
 {
     checkConcurrentInvalidation();
+    {
+        using namespace automatic_cases;
+        using PolicyConfig = cqrs::PolicySettings<
+            cqrs::DefaultPolicies< Scale{ 2 }, Offset{} >,
+            cqrs::RequiredPolicies<>,
+            cqrs::AllowedOptOut< Scale >
+        >;
+        using Auto = cqrs::AutoMediator
+        <
+            cqrs::Configuration< test_domain::Context, cqrs::Discovery< ^^automatic_cases >, PolicyConfig >
+        >;
+        static_assert( Auto::requestCount == 3 );
+        static_assert( cqrs::RequestTraits< Write >::writes && !cqrs::RequestTraits< Read >::writes );
+        test_domain::Context context;
+        Auto                 automatic( context );
+        check( automatic.send( Read{ 4 } ) == 12 );
+        check( automatic.send( Unscaled{ 5 } ) == 6 );
+        check( automatic.send( Write{ 6 } ) == 21 && context.calls == 1 );
+        check( automatic.publish( Event{} ).has_value() && context.trace == "n" );
+        check( automatic.publish( Empty{} ).has_value() && context.trace == "n" );
+    }
     using namespace test_domain;
     using Application = cqrs::Mediator
     <

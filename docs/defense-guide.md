@@ -70,7 +70,7 @@ curl -i http://127.0.0.1:8081/api/decks \
 | Зачем Modules и Contracts? | `import cqrs;` даёт интерфейс именованного модуля. Проверки `pre`, `post` и `contract_assert` обеспечивают внутренние инварианты. [Проба](../tools/format-probe/main.cpp) использует контракт, аннотацию и отражённое поле. Валидация входного HTTP-запроса возвращает ожидаемую ошибку в явном виде. |
 | Где формируется JSON? | [DTO](../src/dto.cppm) описывают представление. [Метаданные сериализации](../libs/serialization/src/metadata.cppm) используются для JSON и схем. [Validation](../src/behaviors.cppm) применяет декларативные правила до транзакции. |
 | Почему оценки не дублируются? | [addReview](../src/handlers/study.cppm) проверяет UUID и редакцию. Совпадающий повтор получает результат первой записи, устаревшая редакция возвращает `409`. В [миграции](../migrations/0001_initial.sql) задан `UNIQUE(request_id)`. |
-| Где статистика? | [sqlite.cpp](../src/sqlite.cpp) считывает последнюю оценку карточки по ID. [domain.cpp](../src/domain.cpp) группирует статусы. Изменение содержимого и очистка прежних оценок выполняются одной транзакцией. |
+| Где статистика? | [reviews.cpp](../src/storage/reviews.cpp) считывает последнюю оценку карточки по ID. [domain.cpp](../src/domain.cpp) группирует статусы. Изменение содержимого и очистка прежних оценок выполняются одной транзакцией. |
 | Где тесты? | [SQLite](../tests/core_integration.cpp), [HTTP](../tests/http_test.py), [OpenAPI](../tests/verify_openapi.py), [backend CI](../.github/workflows/backend.yml), [тесты frontend](https://github.com/AAS20/flashcards-frontend/blob/main/src/App.test.tsx). |
 
 ## Вопросы преподавателя

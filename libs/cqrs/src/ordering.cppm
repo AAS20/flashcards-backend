@@ -20,21 +20,42 @@ concept DeclaredPolicy = requires {
                  std::same_as< typename Policy::cqrs_policy, OptionalPolicy >;
 };
 
-template< typename Behavior >
-concept PolicyBehavior = requires {
-    typename Behavior::policy_type;
-    requires DeclaredPolicy< typename Behavior::policy_type >;
+template
+<
+    typename Behavior,
+    info Policy,
+    bool Typed = ( Policy != ^^void )
+>
+struct BehaviorPolicy
+{
+    using type = void;
 };
 
-template< typename Policy, typename Behavior >
-consteval bool implements()
+template< typename Behavior, info Policy >
+    requires requires { typename Behavior::policy_type; }
+struct BehaviorPolicy< Behavior, Policy, false >
 {
-    if constexpr( PolicyBehavior< Behavior > )
+    using type = typename Behavior::policy_type;
+};
+
+template< typename Behavior, info Policy >
+struct BehaviorPolicy< Behavior, Policy, true >
+{
+    using type = [:Policy:];
+
+    static constexpr bool consistent = []
     {
-        return std::same_as< Policy, typename Behavior::policy_type >;
-    }
-    return false;
-}
+        if constexpr( requires { typename Behavior::policy_type; } )
+        {
+            return std::same_as< type, typename Behavior::policy_type >;
+        }
+        return true;
+    }();
+    static_assert( consistent, "cqrs: BehaviorFor disagrees with policy_type" );
+};
+
+template< typename Behavior, info Policy >
+using BehaviorPolicyT = typename BehaviorPolicy< Behavior, Policy >::type;
 
 template< typename Behavior >
 consteval bool retryBoundary()
@@ -136,42 +157,81 @@ struct Constraints
     }
 };
 
+template< std::size_t Size >
 struct PipelineOrder
 {
-    bool cycle     = false;
-    bool reversed  = false;
-    bool ambiguous = false;
+    std::array< std::size_t, Size > positions{};
+    std::size_t                     count     = 0;
+    bool                            cycle     = false;
+    bool                            reversed  = false;
+    bool                            ambiguous = false;
 };
 
 template< std::size_t Size >
-consteval PipelineOrder verifyOrder
+consteval auto verifyOrder
 (
-    std::array< std::array< bool, Size >, Size > edges,
-    const std::array< bool, Size >               &active,
-    const std::array< int, Size >                &priorities
+    const std::array< std::array< bool, Size >, Size > &edges,
+    const std::array< bool, Size >                     &active,
+    const std::array< int, Size >                      &priorities,
+    bool                                               legacy
 )
 {
-    // Compute reachability so cycles and unconstrained ties have distinct diagnostics.
-    for( std::size_t via = 0; via < Size; ++via )
+    PipelineOrder< Size >           result;
+    std::array< std::size_t, Size > incoming{};
+    auto                            pending = active;
+    std::size_t                     total   = 0;
+    for( std::size_t from = 0; from < Size; ++from )
     {
-        for( std::size_t from = 0; from < Size; ++from )
+        if( !active[from] )
         {
-            for( std::size_t to = 0; to < Size; ++to )
+            continue;
+        }
+        ++total;
+        for( std::size_t to = 0; to < Size; ++to )
+        {
+            if( active[to] && edges[from][to] )
             {
-                edges[from][to] = edges[from][to] || ( edges[from][via] && edges[via][to] );
+                ++incoming[to];
+                result.reversed |=
+                    priorities[from] > priorities[to] || ( legacy && priorities[from] == priorities[to] && from > to );
             }
         }
     }
 
-    PipelineOrder result;
-    for( std::size_t index = 0; index < Size; ++index )
+    while( result.count < total )
     {
-        result.cycle |= edges[index][index];
-        for( std::size_t earlier = 0; earlier < index; ++earlier )
+        auto candidate = Size;
+        bool tie       = false;
+        for( std::size_t position = 0; position < Size; ++position )
         {
-            result.reversed |= edges[index][earlier];
-            result.ambiguous |= active[index] && active[earlier] && priorities[index] == priorities[earlier] &&
-                                !edges[index][earlier] && !edges[earlier][index];
+            if( !pending[position] || incoming[position] != 0 )
+            {
+                continue;
+            }
+            if( candidate == Size || priorities[position] < priorities[candidate] )
+            {
+                candidate = position;
+                tie       = false;
+            }
+            else if( priorities[position] == priorities[candidate] )
+            {
+                tie = true;
+            }
+        }
+        if( candidate == Size )
+        {
+            result.cycle = true;
+            break;
+        }
+        result.ambiguous |= tie;
+        result.positions[result.count++] = candidate;
+        pending[candidate]               = false;
+        for( std::size_t to = 0; to < Size; ++to )
+        {
+            if( pending[to] && edges[candidate][to] )
+            {
+                --incoming[to];
+            }
         }
     }
     return result;

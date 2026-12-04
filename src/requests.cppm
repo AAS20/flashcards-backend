@@ -12,6 +12,8 @@ module;
 export module flashcards.application.requests;
 export import flashcards.domain;
 import validation;
+import cqrs;
+import mapping;
 
 export namespace flashcards
 {
@@ -79,150 +81,174 @@ struct StudyMode
     }
 };
 
+using IdentifierRules      = validation::RuleSet< validation::Custom< Identifier >{} >;
+using DeckNameRules        = validation::RuleSet< validation::Custom< DeckName >{} >;
+using DeckDescriptionRules = validation::RuleSet< validation::Custom< DeckDescription >{} >;
+using CardTextRules        = validation::RuleSet< validation::Custom< CardText >{} >;
+using UuidRules            = validation::RuleSet< validation::Custom< Uuid >{} >;
+using StudyModeRules       = validation::RuleSet< validation::Custom< StudyMode >{} >;
+
 } // namespace rules
 
-struct Health
+struct[[= cqrs::Query{}]]
+Health
 {
-    using result_type            = Result< void >;
-    static constexpr bool writes = false;
+    using result_type = Result< void >;
 };
 
-struct ListDecks
+struct[[= cqrs::Query{}]]
+ListDecks
 {
-    using result_type            = Result< std::vector< Deck > >;
-    static constexpr bool writes = false;
+    using result_type = Result< std::vector< Deck > >;
 };
 
-struct CreateDeck
+struct[[
+    = cqrs::Command{},
+    = mapping::Mappable{}
+]]
+CreateDeck
 {
-    using result_type                                                       = Result< Deck >;
-    static constexpr bool                                            writes = true;
-    [[= validation::Custom< rules::DeckName >{}]]
+    using result_type = Result< Deck >;
+    [[= validation::Use< rules::DeckNameRules >{}]]
     std::string        name;
-    [[= validation::Custom< rules::DeckDescription >{}]]
+    [[= validation::Use< rules::DeckDescriptionRules >{}]]
     std::string description;
 };
 
-struct GetDeck
+struct[[= cqrs::Query{}]]
+GetDeck
 {
-    using result_type                                         = Result< Deck >;
-    static constexpr bool                              writes = false;
-    [[= validation::Custom< rules::Identifier >{}]]
+    using result_type = Result< Deck >;
+    [[= validation::Use< rules::IdentifierRules >{}]]
     Id id;
 };
 
-struct UpdateDeck
+struct[[
+    = cqrs::Command{},
+    = mapping::Mappable{}
+]]
+UpdateDeck
 {
-    using result_type                                                       = Result< Deck >;
-    static constexpr bool                                            writes = true;
-    [[= validation::Custom< rules::Identifier >{}]]
-    Id               id;
-    [[= validation::Custom< rules::DeckName >{}]]
-    std::string        name;
-    [[= validation::Custom< rules::DeckDescription >{}]]
-    std::string description;
+    using result_type = Result< Deck >;
+    [[= mapping::Ignore{}]][[= validation::Use< rules::IdentifierRules >{}]]
+    Id id;
+    [[= validation::Use< rules::DeckNameRules >{}]]
+    std::string                 name;
+    [[= validation::Use< rules::DeckDescriptionRules >{}]]
+    std::string          description;
 };
 
-struct DeleteDeck
+struct[[= cqrs::Command{}]]
+DeleteDeck
 {
-    using result_type                                         = Result< void >;
-    static constexpr bool                              writes = true;
-    [[= validation::Custom< rules::Identifier >{}]]
+    using result_type = Result< void >;
+    [[= validation::Use< rules::IdentifierRules >{}]]
     Id id;
 };
 
-struct ListCards
+struct[[= cqrs::Query{}]]
+ListCards
 {
     using result_type = Result< std::vector< Card > >;
-    static constexpr bool                                                                     writes = false;
     [[
-        = validation::Custom< rules::Identifier >{},
+        = validation::Use< rules::IdentifierRules >{},
         = validation::PathName{ "deck_id" }
     ]]
     Id deckId;
 };
 
-struct CreateCard
+struct[[
+    = cqrs::Command{},
+    = mapping::Mappable{}
+]]
+CreateCard
 {
-    using result_type                                                                                = Result< Card >;
-    static constexpr bool                                                                     writes = true;
-    [[
-        = validation::Custom< rules::Identifier >{},
+    using result_type = Result< Card >;
+    [[= mapping::Ignore{}]][[
+        = validation::Use< rules::IdentifierRules >{},
         = validation::PathName{ "deck_id" }
     ]]
-    Id deckId;
-    [[= validation::Custom< rules::CardText >{}]]
-    std::string                                 question;
-    [[= validation::Custom< rules::CardText >{}]]
-    std::string                                 answer;
-};
-
-struct GetCard
-{
-    using result_type                                         = Result< Card >;
-    static constexpr bool                              writes = false;
-    [[= validation::Custom< rules::Identifier >{}]]
-    Id id;
-};
-
-struct UpdateCard
-{
-    using result_type                                                = Result< Card >;
-    static constexpr bool                                     writes = true;
-    [[= validation::Custom< rules::Identifier >{}]]
-    Id        id;
-    [[= validation::Custom< rules::CardText >{}]]
+    Id
+                                                                deckId;
+    [[= validation::Use< rules::CardTextRules >{}]]
     std::string question;
-    [[= validation::Custom< rules::CardText >{}]]
+    [[= validation::Use< rules::CardTextRules >{}]]
     std::string answer;
 };
 
-struct DeleteCard
+struct[[= cqrs::Query{}]]
+GetCard
 {
-    using result_type                                         = Result< void >;
-    static constexpr bool                              writes = true;
-    [[= validation::Custom< rules::Identifier >{}]]
+    using result_type = Result< Card >;
+    [[= validation::Use< rules::IdentifierRules >{}]]
     Id id;
 };
 
-struct Study
+struct[[
+    = cqrs::Command{},
+    = mapping::Mappable{}
+]]
+UpdateCard
+{
+    using result_type = Result< Card >;
+    [[= mapping::Ignore{}]][[= validation::Use< rules::IdentifierRules >{}]]
+    Id id;
+    [[= validation::Use< rules::CardTextRules >{}]]
+    std::string                 question;
+    [[= validation::Use< rules::CardTextRules >{}]]
+    std::string                 answer;
+};
+
+struct[[= cqrs::Command{}]]
+DeleteCard
+{
+    using result_type = Result< void >;
+    [[= validation::Use< rules::IdentifierRules >{}]]
+    Id id;
+};
+
+struct[[= cqrs::Query{}]]
+Study
 {
     using result_type = Result< std::vector< Card > >;
-    static constexpr bool                                                                     writes = false;
     [[
-        = validation::Custom< rules::Identifier >{},
+        = validation::Use< rules::IdentifierRules >{},
         = validation::PathName{ "deck_id" }
     ]]
     Id deckId;
-    [[= validation::Custom< rules::StudyMode >{}]]
+    [[= validation::Use< rules::StudyModeRules >{}]]
     std::string                                mode;
 };
 
-struct AddReview
+struct[[
+    = cqrs::Command{},
+    = mapping::Mappable{}
+]]
+AddReview
 {
     using result_type = Result< ReviewOutcome >;
-    static constexpr bool                                                                           writes = true;
-    [[
-        = validation::Custom< rules::Identifier >{},
+    [[= mapping::Ignore{}]][[
+        = validation::Use< rules::IdentifierRules >{},
         = validation::PathName{ "card_id" }
     ]]
-    Id       cardId;
+    Id
+                                                                                                      cardId;
     [[
-        = validation::Custom< rules::Uuid >{},
+        = validation::Use< rules::UuidRules >{},
         = validation::PathName{ "request_id" }
     ]]
     std::string requestId;
-    [[= validation::Custom< rules::Identifier >{}]]
+    [[= validation::Use< rules::IdentifierRules >{}]]
     Id                                              revision;
-    bool                                                                                            remembered;
+    bool                                                                                              remembered;
 };
 
-struct GetStatistics
+struct[[= cqrs::Query{}]]
+GetStatistics
 {
     using result_type = Result< Statistics >;
-    static constexpr bool                                                                     writes = false;
     [[
-        = validation::Custom< rules::Identifier >{},
+        = validation::Use< rules::IdentifierRules >{},
         = validation::PathName{ "deck_id" }
     ]]
     Id deckId;
@@ -244,6 +270,12 @@ class Transaction
 public:
     virtual ~Transaction() = default;
     virtual void commit()  = 0;
+
+    /// Return true only if this owner can attest a successful rollback.
+    virtual bool tryRollback() noexcept
+    {
+        return false;
+    }
 };
 
 class Repository
@@ -254,8 +286,12 @@ public:
     virtual std::unique_ptr< Transaction > begin( bool writable ) = 0;
     virtual void                           checkHealth()          = 0;
 
-    virtual std::vector< Deck >   listDecks()                                                               = 0;
-    virtual std::optional< Deck > findDeck( Id id )                                                         = 0;
+    virtual std::vector< Deck >   listDecks()       = 0;
+    virtual std::optional< Deck > findDeck( Id id ) = 0;
+    virtual bool                  deckExists( Id id )
+    {
+        return findDeck( id ).has_value();
+    }
     virtual Deck                  insertDeck( std::string_view name, std::string_view description )         = 0;
     virtual std::optional< Deck > replaceDeck( Id id, std::string_view name, std::string_view description ) = 0;
     virtual bool                  removeDeck( Id id )                                                       = 0;
@@ -270,6 +306,10 @@ public:
     virtual Review                      insertReview( Id cardId, std::string_view requestId, bool remembered ) = 0;
     virtual void                        removeReviews( Id cardId )                                             = 0;
     virtual std::vector< CardProgress > listProgress( Id deckId )                                              = 0;
+    virtual Statistics                  statistics( Id deckId )
+    {
+        return calculateStatistics( listProgress( deckId ) );
+    }
 };
 
 namespace application
@@ -286,12 +326,43 @@ inline auto cardMissing()
 
 using Logger = std::function< void( std::string_view ) >;
 
+using DeckNameValue = validation::ValidatedValue< struct DeckNameTag, std::string, rules::DeckNameRules >;
+using DeckDescriptionValue =
+    validation::ValidatedValue< struct DeckDescriptionTag, std::string, rules::DeckDescriptionRules >;
+using CardQuestionValue    = validation::ValidatedValue< struct CardQuestionTag, std::string, rules::CardTextRules >;
+using CardAnswerValue      = validation::ValidatedValue< struct CardAnswerTag, std::string, rules::CardTextRules >;
+using ReviewRequestIdValue = validation::ValidatedValue< struct ReviewRequestIdTag, std::string, rules::UuidRules >;
+using PositiveId           = validation::ValidatedValue< struct PositiveIdTag, Id, rules::IdentifierRules >;
+
+struct PreparedDeck
+{
+    DeckNameValue        name;
+    DeckDescriptionValue description;
+};
+
+struct PreparedCard
+{
+    CardQuestionValue question;
+    CardAnswerValue   answer;
+};
+
+template< typename Value >
+struct Preparation
+{
+    const Value *value = nullptr;
+};
+
+using DeckPreparation = Preparation< PreparedDeck >;
+using CardPreparation = Preparation< PreparedCard >;
+
 struct Context
 {
-    Repository   &repository;
-    const Logger &logger;
-    const Logger &diagnostics;
-    bool          transactionActive = false;
+    Repository     &repository;
+    const Logger   &logger;
+    const Logger   &diagnostics;
+    bool            transactionActive = false;
+    DeckPreparation deckPreparation{};
+    CardPreparation cardPreparation{};
 };
 
 [[nodiscard]]

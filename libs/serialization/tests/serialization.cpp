@@ -1,9 +1,11 @@
 #include <json/json.h>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
 #include <source_location>
 #include <string_view>
+#include <vector>
 
 import serialization;
 import serialization_test.models;
@@ -31,6 +33,35 @@ void check
 
 namespace
 {
+
+void checkFloatingRange()
+{
+    constexpr auto limit = std::numeric_limits< double >::max();
+    constexpr auto wide  = std::numeric_limits< long double >::max();
+    const auto     exact = json::serialize( static_cast< long double >( limit ) );
+    check( exact && exact->asDouble() == limit );
+    for( const auto value : { std::numeric_limits< double >::infinity(),
+             -std::numeric_limits< double >::infinity(),
+             std::numeric_limits< double >::quiet_NaN() } )
+    {
+        const auto rejected = json::serialize( value );
+        check( !rejected && rejected.error().front().code == json::Code::range );
+    }
+    if constexpr( wide > limit )
+    {
+        // A value just above DBL_MAX can round down to DBL_MAX if converted before checking.
+        const auto above = std::nextafter( static_cast< long double >( limit ), wide );
+        for( const auto value : { above, -above, wide, -wide } )
+        {
+            const auto rejected = json::serialize( std::vector< long double >{ value } );
+            check
+            (
+                !rejected && rejected.error().front().code == json::Code::range &&
+                rejected.error().front().path == "[0]"
+            );
+        }
+    }
+}
 
 void checkComposition()
 {
@@ -76,6 +107,7 @@ void checkComposition()
 int main()
 {
     checkComposition();
+    checkFloatingRange();
     using namespace test_serialization;
     const Projection projection{ 1, "Name", "secret", {}, 3, { 2, 3 }, { 7 }, Mode::second, 9, 100 };
     auto             wire = json::serialize( projection );
@@ -115,7 +147,6 @@ int main()
     check( !errors && errors.error().size() == 5 && errors.error()[2].path == "items[0].x" );
     check( !json::deserialize< unsigned char >( Json::Value( 256 ) ) );
     check( !json::deserialize< int >( Json::Value( 1.0 ) ) );
-    check( !json::serialize( std::numeric_limits< double >::infinity() ) );
     check( json::serialize( std::string_view( "temporary" ) )->asString() == "temporary" );
     check( !json::deserialize< Sample >( Json::Value( Json::arrayValue ) ) );
     check( json::deserialize< Lenient >( invalid )->name == "sample" );

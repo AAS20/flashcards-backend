@@ -1,12 +1,16 @@
 module;
 #include <algorithm>
 #include <expected>
+#include <meta>
+#include <optional>
+#include <vector>
 #include <span>
 #include <string>
 #include <string_view>
 
 module flashcards.domain;
 import validation;
+import errors;
 
 namespace flashcards
 {
@@ -19,6 +23,11 @@ bool isHex( char value )
 }
 
 } // namespace
+
+std::optional< errors::Descriptor< ErrorCode > > describeError( ErrorCode code )
+{
+    return errors::descriptor( code );
+}
 
 bool validId( Id value )
 {

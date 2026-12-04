@@ -40,7 +40,7 @@ std::string allowHeader( const Methods &methods )
 
 HttpResponsePtr methodNotAllowed( const Methods &methods )
 {
-    auto response = fail( k405MethodNotAllowed, "method_not_allowed", "Недопустимый метод" );
+    auto response = toResponse( TransportIssue{ TransportCode::methodNotAllowed } );
     response->addHeader( "Allow", allowHeader( methods ) );
     return response;
 }
@@ -75,12 +75,7 @@ HttpResponsePtr options
     {
         if( !originAllowed || !preflightHeadersAllowed( request->getHeader( "access-control-request-headers" ) ) )
         {
-            return fail
-            (
-                k403Forbidden,
-                "origin_forbidden",
-                "Запрос CORS не разрешён"
-            );
+            return toResponse( TransportIssue{ TransportCode::originForbidden } );
         }
         if( std::ranges::none_of
         (
@@ -163,12 +158,7 @@ private:
         {
             if( methods.empty() )
             {
-                return fail
-                (
-                    k404NotFound,
-                    "not_found",
-                    "Ресурс не найден"
-                );
+                return toResponse( TransportIssue{ TransportCode::notFound } );
             }
             else if( request->method() == Options )
             {
@@ -190,12 +180,7 @@ private:
         }
         catch( const std::exception & )
         {
-            return fail
-            (
-                k500InternalServerError,
-                "internal",
-                "Внутренняя ошибка сервера"
-            );
+            return toResponse( TransportIssue{ TransportCode::internal } );
         }
     }
 
@@ -316,7 +301,11 @@ void routeWithId
                 {
                     auto id = parseId( idText );
                     return id ? handler( request, *id )
-                              : invalid( { { "id", "Ожидается положительное безопасное целое число" } } );
+                              : toResponse
+                              (
+                                  TransportIssue{ TransportCode::invalidPath,
+                                        { { "id", "Ожидается положительное безопасное целое число" } } }
+                              );
                 }
             );
         }

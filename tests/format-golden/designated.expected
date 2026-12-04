@@ -1,0 +1,20 @@
+auto options = Options
+{
+    .id      = 7,
+    .enabled = true,
+    .limit   = 9
+};
+auto small   = Pair{ .x = 1, .y = 2 };
+
+auto many = Large
+{
+    .a = 1,
+    .bbb = 2,
+    .c = 3,
+    .ddd = 4,
+    .e = 5,
+    .fff = 6,
+    .g = 7,
+    .hhh = 8,
+    .i = 9
+};
