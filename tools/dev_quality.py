@@ -2,9 +2,11 @@
 import gzip
 import io
 import json
+import os
 from pathlib import Path
 import re
 import shlex
+import stat
 import subprocess
 import sys
 import tarfile
@@ -33,9 +35,23 @@ def sources(build, *, changed=False, suite=None):
     elif changed:
         raise DevError("Changed-file selection requires a Git checkout.")
     else:
-        paths = {path for folder in ("src", "libs", "tests", "tools") for path in (ROOT / folder).rglob("*")}
+        paths = {path for folder in ("src", "libs", "tests", "tools", "examples") for path in (ROOT / folder).rglob("*")}
     return [path for path in sorted(paths) if path.suffix in SUFFIXES and path.is_file()
             and (not suite or path.is_relative_to(ROOT / SUITES[suite]))]
+
+
+def write_formatted(path, data):
+    """Replace only a validated buffer, retaining the original file mode."""
+    mode = stat.S_IMODE(path.stat().st_mode)
+    with tempfile.NamedTemporaryFile(dir=path.parent, prefix=f".{path.name}.", delete=False) as output:
+        temporary = Path(output.name)
+        try:
+            output.write(data)
+            output.flush()
+            os.fchmod(output.fileno(), mode)
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def format_sources(build):
@@ -59,7 +75,7 @@ def format_sources(build):
             if options.check:
                 differences.append(path.relative_to(ROOT))
             else:
-                path.write_bytes(formatted)
+                write_formatted(path, formatted)
     if differences:
         raise DevError("Formatting differs in:\n" + "\n".join(map(str, differences)))
 
@@ -149,6 +165,10 @@ def package(build):
     if build.options.dry_run:
         print(f"git archive HEAD | gzip -> {output}")
         return
+    if output.is_symlink() or output.parent.resolve() != output.parent.absolute():
+        raise DevError("Archive output cannot traverse a symbolic link.")
+    if output.exists() and not build.options.overwrite:
+        raise DevError(f"Archive already exists: {output}; use --overwrite explicitly.")
     archive = subprocess.run(["git", "archive", "--format=tar", "--prefix=flashcards/", "HEAD"],
                              cwd=ROOT, check=True, capture_output=True).stdout
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -157,13 +177,45 @@ def package(build):
         if not {"flashcards/CMakeLists.txt", "flashcards/CMakePresets.json", "flashcards/dev"} <= set(names):
             raise DevError("Expected build and development files are missing from the archive.")
         excluded = {"build", ".idea", ".git", "__pycache__", "_deps", "node_modules"}
-        for name in names:
-            path = Path(name)
-            if excluded.intersection(path.parts) or path.suffix in {".gcm", ".pcm", ".db", ".pem", ".key"}:
+        for member in bundle.getmembers():
+            path = Path(member.name)
+            unsafe = (path.is_absolute() or ".." in path.parts or not path.parts or path.parts[0] != "flashcards"
+                      or not (member.isfile() or member.isdir()))
+            if unsafe or excluded.intersection(path.parts) or path.suffix in {".gcm", ".pcm", ".db", ".pem", ".key"}:
                 raise DevError(f"Unexpected archive entry: {path}")
-    with output.open("xb") as destination:
+    with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as destination:
+        pending = Path(destination.name)
         destination.write(gzip.compress(archive, mtime=0))
+    try:
+        if build.options.overwrite:
+            pending.replace(output)
+        else:
+            os.link(pending, output)
+    finally:
+        pending.unlink(missing_ok=True)
     print(output.resolve())
+
+
+def write_graph(output, content):
+    """Publish a complete graph atomically without replacing an existing entry."""
+    parent = output.parent.absolute()
+    if parent.resolve(strict=True) != parent or output.is_symlink():
+        raise DevError("Graph output cannot traverse a symbolic link.")
+    if output.exists():
+        raise DevError(f"Graph output already exists: {output}")
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=parent,
+                                     prefix=".workflow-graph-", delete=False) as handle:
+        pending = Path(handle.name)
+        try:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+            try:
+                os.link(pending, output)
+            except FileExistsError as error:
+                raise DevError(f"Graph output already exists: {output}") from error
+        finally:
+            pending.unlink()
 
 
 def documentation(build):
@@ -177,3 +229,5 @@ def documentation(build):
     configuration.write_text((ROOT / "Doxyfile").read_text()
                              + f'\nOUTPUT_DIRECTORY = "{destination}"\n')
     build.run(doxygen, configuration)
+    from documentation_links import finalize
+    finalize(destination / "html", ROOT)

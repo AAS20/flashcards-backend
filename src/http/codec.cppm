@@ -4,6 +4,9 @@ module;
 #include <json/json.h>
 
 #include <algorithm>
+#include <array>
+#include <map>
+#include <meta>
 #include <charconv>
 #include <chrono>
 #include <expected>
@@ -18,6 +21,7 @@ module;
 module flashcards.presentation.http:codec;
 import flashcards.application;
 import flashcards.presentation.dto;
+import flashcards.presentation.error_projection;
 import serialization;
 
 namespace flashcards::http
@@ -67,64 +71,68 @@ HttpResponsePtr fail
     return replyDto( wire::Error{ code, message, fields.empty() ? std::nullopt : std::optional( fields ) }, status );
 }
 
-HttpResponsePtr invalid( const std::map< std::string, std::string > &fields = {} )
+enum class TransportCode
 {
-    return fail
-    (
-        k400BadRequest,
-        "invalid_input",
-        "Некорректные данные",
-        fields
-    );
-}
+    invalidPath,
+    malformedBody,
+    decodeIssue,
+    unsupportedMediaType,
+    methodNotAllowed,
+    notFound,
+    originForbidden,
+    internal
+};
 
-HttpResponsePtr toResponse( const Error &error )
+struct TransportIssue
 {
-    switch( error.code )
+    TransportCode                        code;
+    std::map< std::string, std::string > fields{};
+};
+
+HttpResponsePtr toResponse( const TransportIssue &issue )
+{
+    switch( issue.code )
     {
-    case ErrorCode::invalidInput:
+    case TransportCode::invalidPath:
+    case TransportCode::malformedBody:
+    case TransportCode::decodeIssue:
         return fail
         (
             k400BadRequest,
             "invalid_input",
-            error.message.c_str(),
-            error.fields
+            "Некорректные данные",
+            issue.fields
         );
-    case ErrorCode::notFound:
+    case TransportCode::unsupportedMediaType:
+        return fail
+        (
+            k415UnsupportedMediaType,
+            "unsupported_media_type",
+            "Ожидается Content-Type application/json"
+        );
+    case TransportCode::methodNotAllowed:
+        return fail
+        (
+            k405MethodNotAllowed,
+            "method_not_allowed",
+            "Недопустимый метод"
+        );
+    case TransportCode::notFound:
         return fail
         (
             k404NotFound,
             "not_found",
-            error.message.c_str()
+            "Ресурс не найден"
         );
-    case ErrorCode::staleRevision:
+    case TransportCode::originForbidden:
         return fail
         (
-            k409Conflict,
-            "stale_revision",
-            error.message.c_str()
+            k403Forbidden,
+            "origin_forbidden",
+            "Запрос CORS не разрешён"
         );
-    case ErrorCode::requestConflict:
-        return fail
-        (
-            k409Conflict,
-            "request_conflict",
-            error.message.c_str()
-        );
-    case ErrorCode::unavailable:
-        return fail
-        (
-            k503ServiceUnavailable,
-            "unavailable",
-            "База данных временно недоступна"
-        );
-    case ErrorCode::internal:
-        return fail
-        (
-            k500InternalServerError,
-            "internal",
-            "Внутренняя ошибка сервера"
-        );
+    case TransportCode::internal:
+        break;
     }
     return fail
     (
@@ -134,36 +142,17 @@ HttpResponsePtr toResponse( const Error &error )
     );
 }
 
+HttpResponsePtr toResponse( const Error &error )
+{
+    const auto projection = projectError( error );
+    return replyDto( projection.body, static_cast< HttpStatusCode >( projection.status ) );
+}
+
 HttpResponsePtr noContent()
 {
     auto response = HttpResponse::newHttpResponse();
     response->setStatusCode( k204NoContent );
     return response;
-}
-
-template< typename T >
-HttpResponsePtr toResponse
-(
-    Result< T > result,
-    HttpStatusCode status = k200OK
-)
-{
-    if( !result )
-    {
-        return toResponse( result.error() );
-    }
-    if constexpr( std::is_void_v< T > )
-    {
-        return noContent();
-    }
-    else if constexpr( std::is_same_v< T, ReviewOutcome > )
-    {
-        return replyDto( wire::project( result->review ), result->inserted ? k201Created : k200OK );
-    }
-    else
-    {
-        return replyDto( wire::project( *result ), status );
-    }
 }
 
 std::string_view trimAscii( std::string_view value )
@@ -186,15 +175,12 @@ std::string lowerAscii( std::string_view value )
     return result;
 }
 
-std::expected< Json::Value, HttpResponsePtr > readJson( const HttpRequestPtr &request )
+std::expected< Json::Value, TransportIssue > readJson( const HttpRequestPtr &request )
 {
     std::string_view header = request->getHeader( "content-type" );
     if( lowerAscii( trimAscii( header.substr( 0, header.find( ';' ) ) ) ) != "application/json" )
     {
-        return std::unexpected
-        (
-            fail( k415UnsupportedMediaType, "unsupported_media_type", "Ожидается Content-Type application/json" )
-        );
+        return std::unexpected( TransportIssue{ TransportCode::unsupportedMediaType } );
     }
     Json::CharReaderBuilder builder;
     Json::CharReaderBuilder::strictMode( &builder.settings_ );
@@ -204,31 +190,31 @@ std::expected< Json::Value, HttpResponsePtr > readJson( const HttpRequestPtr &re
     Json::Value                               input;
     if( body.empty() )
     {
-        return std::unexpected( invalid() );
+        return std::unexpected( TransportIssue{ TransportCode::malformedBody } );
     }
     try
     {
         if( !reader->parse( body.data(), body.data() + body.size(), &input, nullptr ) || !input.isObject() )
         {
-            return std::unexpected( invalid() );
+            return std::unexpected( TransportIssue{ TransportCode::malformedBody } );
         }
     }
     catch( const Json::Exception & )
     {
-        return std::unexpected( invalid() );
+        return std::unexpected( TransportIssue{ TransportCode::malformedBody } );
     }
 
     return input;
 }
 
-HttpResponsePtr bodyError( const json::Error &error )
+TransportIssue bodyError( const json::Error &error )
 {
     std::map< std::string, std::string > fields;
     for( const auto &issue : error )
     {
         if( issue.path.empty() || issue.code == json::Code::unknown )
         {
-            return invalid();
+            return { TransportCode::decodeIssue };
         }
         if( issue.code == json::Code::missing )
         {
@@ -243,7 +229,7 @@ HttpResponsePtr bodyError( const json::Error &error )
             fields[issue.path] = "Недопустимый тип значения";
         }
     }
-    return invalid( fields );
+    return { TransportCode::decodeIssue, std::move( fields ) };
 }
 
 template< typename Dto, typename Handler >
@@ -256,10 +242,10 @@ HttpResponsePtr withJson
     auto raw = readJson( request );
     if( !raw )
     {
-        return raw.error();
+        return toResponse( raw.error() );
     }
     auto typed = json::deserialize< Dto >( *raw );
-    return typed ? handler( std::move( *typed ) ) : bodyError( typed.error() );
+    return typed ? handler( std::move( *typed ) ) : toResponse( bodyError( typed.error() ) );
 }
 
 std::optional< Id > parseId( std::string_view value )

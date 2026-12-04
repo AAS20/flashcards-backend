@@ -16,6 +16,7 @@ module;
 #include <vector>
 
 export module serialization:metadata;
+import reflection;
 
 export namespace json
 {
@@ -194,7 +195,7 @@ consteval bool has()
     }
     else
     {
-        constexpr auto count = annotations_of_with_type( dealias( Entity ), ^^Marker ).size();
+        constexpr auto count = reflection::annotationsOf< Marker >( Entity ).size();
         static_assert( count <= 1, "serialization: repeated annotation" );
         return count == 1;
     }
@@ -203,7 +204,7 @@ consteval bool has()
 template< info Entity, typename Marker >
 consteval Marker option()
 {
-    return extract< Marker >( annotations_of_with_type( dealias( Entity ), ^^Marker ).front() );
+    return extract< Marker >( reflection::annotationsOf< Marker >( Entity ).front() );
 }
 
 template< info Entity, info Template >
@@ -215,20 +216,12 @@ consteval info marker()
     }
     else
     {
-        info result{};
-        for( auto annotation : annotations_of( dealias( Entity ) ) )
+        const auto matches = reflection::templateAnnotationFamily( Entity, Template );
+        if( matches.size() > 1 )
         {
-            auto type = remove_cv( type_of( annotation ) );
-            if( has_template_arguments( type ) && template_of( type ) == Template )
-            {
-                if( result != root )
-                {
-                    throw "serialization: repeated annotation";
-                }
-                result = annotation;
-            }
+            throw "serialization: repeated annotation";
         }
-        return result;
+        return matches.empty() ? root : matches.front();
     }
 }
 
@@ -301,8 +294,7 @@ consteval info codec()
 }
 
 template< typename T >
-inline constexpr auto members =
-    std::define_static_array( nonstatic_data_members_of( ^^T, access_context::unprivileged() ) );
+inline constexpr auto members = std::define_static_array( reflection::publicFields< T >() );
 
 template< typename T >
 consteval bool supportsStringEnum()

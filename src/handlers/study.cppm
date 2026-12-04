@@ -10,42 +10,28 @@ import flashcards.application.requests;
 export namespace flashcards::handlers::study
 {
 
-[[
-    = cqrs::Handler< Study >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< std::vector< Card > > study
 (
-    application::Context &context,
-    const Study          &request
+    Repository  &repository,
+    const Study &request
 )
 {
-    auto &repository = context.repository;
-    if( !repository.findDeck( request.deckId ) )
+    if( !repository.deckExists( request.deckId ) )
     {
         return application::deckMissing();
     }
     return repository.listCards( request.deckId, request.mode == "unlearned" );
 }
 
-[[
-    = cqrs::Handler< AddReview >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< ReviewOutcome > addReview
 (
-    application::Context &context,
-    const AddReview      &request
+    Repository      &repository,
+    const AddReview &request
 )
 {
-    auto      &repository = context.repository;
-    const auto card       = repository.findCard( request.cardId );
+    const auto card = repository.findCard( request.cardId );
     if( !card )
     {
         return application::cardMissing();
@@ -66,25 +52,18 @@ Result< ReviewOutcome > addReview
     return ReviewOutcome{ repository.insertReview( request.cardId, request.requestId, request.remembered ), true };
 }
 
-[[
-    = cqrs::Handler< GetStatistics >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< Statistics > getStatistics
 (
-    application::Context &context,
-    const GetStatistics  &request
+    Repository          &repository,
+    const GetStatistics &request
 )
 {
-    auto &repository = context.repository;
-    if( !repository.findDeck( request.deckId ) )
+    if( !repository.deckExists( request.deckId ) )
     {
         return application::deckMissing();
     }
-    return calculateStatistics( repository.listProgress( request.deckId ) );
+    return repository.statistics( request.deckId );
 }
 
 } // namespace flashcards::handlers::study

@@ -1,0 +1,4 @@
+#define KEEP_RAW( x ) x
+const char *sql = KEEP_RAW( R"query(SELECT 'a  b', "( { //"
+-- blank:    space; placeholders ?1, :id
+WHERE name='  {keep}  ')query" );

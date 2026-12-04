@@ -8,6 +8,8 @@ module;
 #include <string_view>
 
 export module flashcards.domain;
+import errors;
+import mapping;
 
 export namespace flashcards
 {
@@ -15,15 +17,37 @@ export namespace flashcards
 using Id                           = std::int64_t;
 inline constexpr Id maxSafeInteger = 9'007'199'254'740'991;
 
-enum class ErrorCode
+enum class[[= errors::ErrorDomain{ "flashcards" }]]
+ErrorCode
 {
-    invalidInput,
-    notFound,
-    staleRevision,
-    requestConflict,
-    unavailable,
-    internal,
+    invalidInput[[
+        = errors::Name{ "invalid_input" },
+        = errors::Category::validation
+    ]],
+    notFound[[
+        = errors::Name{ "not_found" },
+        = errors::Category::notFound
+    ]],
+    staleRevision[[
+        = errors::Name{ "stale_revision" },
+        = errors::Category::conflict
+    ]],
+    requestConflict[[
+        = errors::Name{ "request_conflict" },
+        = errors::Category::conflict
+    ]],
+    unavailable[[
+        = errors::Name{ "unavailable" },
+        = errors::Category::resource
+    ]],
+    internal[[
+        = errors::Name{ "internal" },
+        = errors::Category::internal
+    ]],
 };
+
+[[nodiscard]]
+std::optional< errors::Descriptor< ErrorCode > > describeError( ErrorCode code );
 
 struct Error
 {
@@ -33,9 +57,10 @@ struct Error
 };
 
 template< typename T >
-using Result = std::expected< T, Error >;
+using Result = errors::Result< T, Error >;
 
-struct Deck
+struct[[= mapping::Mappable{}]]
+Deck
 {
     Id          id;
     std::string name;
@@ -44,7 +69,8 @@ struct Deck
     std::string updatedAt;
 };
 
-struct Card
+struct[[= mapping::Mappable{}]]
+Card
 {
     Id          id;
     Id          deckId;
@@ -55,7 +81,8 @@ struct Card
     std::string updatedAt;
 };
 
-struct Review
+struct[[= mapping::Mappable{}]]
+Review
 {
     Id          id;
     Id          cardId;
@@ -86,7 +113,8 @@ enum class CardStatus
     forgotten
 };
 
-struct CardProgress
+struct[[= mapping::Mappable{}]]
+CardProgress
 {
     std::optional< bool > lastRemembered;
     Id                    reviewCount;

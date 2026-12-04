@@ -66,3 +66,6 @@ SkipMacroDefinitionBody: true
 BreakAfterAttributes: Always
 ReflowComments: Never
 BreakStringLiterals: false
+
+# Preserve ordering: formatting must not move declarations.
+SortUsingDeclarations: Never

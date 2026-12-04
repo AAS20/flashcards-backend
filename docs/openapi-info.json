@@ -1,0 +1,205 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Flashcards API",
+    "version": "1.0.0",
+    "description": "REST API карточек для запоминания. Сервер обслуживает одну локальную\nколлекцию. Тела запросов передаются в JSON (UTF-8), максимум 64 КиБ.\nВерхний предел ID и редакции равен 9007199254740991.\nСписки возвращаются по возрастанию ID.\n\n**CORS.** OPTIONS обрабатывается для разрешённых origin из\n`FLASHCARDS_CORS_ORIGINS`. Успешный preflight получает 204, Allow и\nAccess-Control-Allow-Methods содержат методы конкретного маршрута.\nРазрешённый заголовок запроса — Content-Type. Не разрешённый origin или\nзаголовок получают 403 origin_forbidden, не поддерживаемый маршрутом метод\nполучает 405 method_not_allowed. Если браузер присылает\nAccess-Control-Request-Private-Network, разрешённый origin может получить\nAccess-Control-Allow-Private-Network. Источник указывается целиком,\nс протоколом и портом, без пути. Браузер может запросить разрешение на\nдоступ к локальной сети. CORS не заменяет контроль доступа.\n\n**Ошибки.** Поля code и message есть в JSON-ответах приложения, fields\nсодержит необязательные сообщения для отдельных полей. HTTP-парсер Drogon\nможет вернуть 413 до передачи запроса приложению, поэтому на этом ответе\nJSON и заголовки CORS не гарантируются. В ответах приложения X-Request-ID\nсоответствует идентификатору в журнале сервера.\n"
+  },
+  "servers": [
+    {
+      "url": "http://{host}:{port}",
+      "description": "Локальный сервер HTTP",
+      "variables": {
+        "host": {
+          "default": "127.0.0.1"
+        },
+        "port": {
+          "default": "8081"
+        }
+      }
+    },
+    {
+      "url": "https://{host}:{port}",
+      "description": "Локальный сервер с доверенным TLS-сертификатом",
+      "variables": {
+        "host": {
+          "default": "localhost"
+        },
+        "port": {
+          "default": "8443"
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "name": "Server",
+      "description": "Готовность сервера и БД"
+    },
+    {
+      "name": "Decks",
+      "description": "Тематические наборы карточек"
+    },
+    {
+      "name": "Cards",
+      "description": "Вопросы и ответы"
+    },
+    {
+      "name": "Study",
+      "description": "Тренировка, оценки и статистика"
+    }
+  ],
+  "components": {
+    "parameters": {
+      "Id": {
+        "name": "id",
+        "in": "path",
+        "required": true,
+        "description": "Идентификатор набора или карточки согласно пути",
+        "schema": {
+          "$ref": "#/components/schemas/PositiveInteger"
+        },
+        "example": 1
+      }
+    },
+    "requestBodies": {
+      "DeckInput": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/DeckInput"
+            },
+            "example": {
+              "name": "Русский язык",
+              "description": "Части речи"
+            }
+          }
+        }
+      },
+      "CardInput": {
+        "required": true,
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/CardInput"
+            },
+            "example": {
+              "question": "Что обозначает имя существительное?",
+              "answer": "Предмет в грамматическом смысле."
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "Deck": {
+        "description": "Данные набора",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Deck"
+            }
+          }
+        }
+      },
+      "DeckCreated": {
+        "description": "Набор создан",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Deck"
+            }
+          }
+        }
+      },
+      "Card": {
+        "description": "Данные карточки",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Card"
+            }
+          }
+        }
+      },
+      "CardList": {
+        "description": "Карточки по возрастанию ID, пустой массив при отсутствии карточек в выборке",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/Card"
+              }
+            },
+            "example": []
+          }
+        }
+      },
+      "Deleted": {
+        "description": "Объект и все зависимые записи удалены"
+      },
+      "InvalidInput": {
+        "description": "Некорректный JSON, тип, ID, поле или режим",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "code": "invalid_input",
+              "message": "Некорректные данные",
+              "fields": {
+                "question": "Обязательное поле"
+              }
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "Набор или карточка отсутствуют",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "PayloadTooLarge": {
+        "description": "Тело запроса занимает более 64 КиБ. HTTP-парсер может вернуть ответ без JSON."
+      },
+      "UnsupportedMediaType": {
+        "description": "Для записи требуется Content-Type application/json",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "Непредвиденная ошибка приложения",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "База данных временно недоступна",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

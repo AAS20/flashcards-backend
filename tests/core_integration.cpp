@@ -1,3 +1,4 @@
+#include <stdexcept>
 #include <gtest/gtest.h>
 #include <sqlite3.h>
 
@@ -223,6 +224,36 @@ TEST_F( SqliteTest, StudyAndStatisticsUseLatestReviewId )
     EXPECT_EQ( app.send( GetStatistics{ deck.id } )->reviewCount, 4 );
 }
 
+TEST_F( SqliteTest, AggregatedStatisticsMatchReferenceAndStayWithinDeck )
+{
+    const auto first   = app.send( CreateDeck{ "Тема", "" } ).value();
+    const auto empty   = app.send( CreateDeck{ "Пустая", "" } ).value();
+    const auto other   = app.send( CreateDeck{ "Другая", "" } ).value();
+    const auto card    = app.send( CreateCard{ first.id, "1", "a" } ).value();
+    const auto fresh   = app.send( CreateCard{ first.id, "2", "b" } ).value();
+    const auto foreign = app.send( CreateCard{ other.id, "3", "c" } ).value();
+
+    ASSERT_TRUE( app.send( AddReview{ card.id, uuidA, card.revision, true } ) );
+    ASSERT_TRUE( app.send( AddReview{ card.id, uuidB, card.revision, false } ) );
+    ASSERT_TRUE( app.send( AddReview{ foreign.id, uuidC, foreign.revision, true } ) );
+    ASSERT_NE( card.id, fresh.id );
+
+    for( const auto id : { first.id, empty.id, other.id } )
+    {
+        const auto actual = app.send( GetStatistics{ id } );
+        ASSERT_TRUE( actual );
+        const auto reference = calculateStatistics( store.listProgress( id ) );
+        EXPECT_EQ( actual->total, reference.total );
+        EXPECT_EQ( actual->newCount, reference.newCount );
+        EXPECT_EQ( actual->rememberedCount, reference.rememberedCount );
+        EXPECT_EQ( actual->forgottenCount, reference.forgottenCount );
+        EXPECT_EQ( actual->reviewCount, reference.reviewCount );
+    }
+
+    ASSERT_TRUE( app.send( DeleteDeck{ first.id } ) );
+    EXPECT_EQ( app.send( GetStatistics{ first.id } ).error().code, ErrorCode::notFound );
+}
+
 TEST_F( SqliteTest, IdenticalEditPreservesReviewAndChangedContentInvalidatesIt )
 {
     const auto deck  = app.send( CreateDeck{ "Тема", "" } ).value();
@@ -403,6 +434,51 @@ TEST_F( SqliteTest, FailedCommitDoesNotSaveTheOperation )
     ASSERT_EQ( reader.execute( "ROLLBACK" ), SQLITE_OK );
     EXPECT_TRUE( app.send( ListDecks{} ).value().empty() );
     EXPECT_TRUE( app.send( CreateDeck{ "After recovery", "" } ) );
+}
+
+TEST_F( SqliteTest, ThrowingDiagnosticSinksNeverHideOrReplayACommit )
+{
+    unsigned                   legacyCalls = 0;
+    std::vector< std::string > events;
+    Application                observed
+    (
+        store,
+        [&]( std::string_view request )
+        {
+            EXPECT_EQ( request, "CreateDeck" );
+            ++legacyCalls;
+            throw std::runtime_error( "unexported legacy diagnostic canary" );
+        },
+        [&]( std::string_view event )
+        {
+            events.emplace_back( event );
+            if( event.ends_with( " us" ) || event.ends_with( " succeeded" ) )
+            {
+                throw std::runtime_error( "unexported terminal diagnostic canary" );
+            }
+        }
+    );
+
+    const auto committed = observed.send( CreateDeck{ "Only once", "" } );
+    ASSERT_TRUE( committed );
+    EXPECT_EQ( legacyCalls, 1 );
+    ASSERT_EQ( events.size(), 3 );
+    EXPECT_EQ( events[0], "CreateDeck started" );
+    EXPECT_TRUE( events[1].ends_with( " us" ) );
+    EXPECT_EQ( events[2], "CreateDeck succeeded" );
+
+    const auto invalid = observed.send( CreateDeck{ "   ", "" } );
+    ASSERT_FALSE( invalid );
+    EXPECT_EQ( invalid.error().code, ErrorCode::invalidInput );
+    EXPECT_EQ( legacyCalls, 2 );
+    ASSERT_EQ( events.size(), 6 );
+    EXPECT_EQ( events.back(), "CreateDeck rejected" );
+    EXPECT_FALSE( invalid.error().message.contains( "canary" ) );
+
+    const auto decks = app.send( ListDecks{} );
+    ASSERT_TRUE( decks );
+    ASSERT_EQ( decks->size(), 1 );
+    EXPECT_EQ( decks->front().id, committed->id );
 }
 
 TEST_F( SqliteTest, PipelineReportsTimingAndRejectsNestedTransactions )

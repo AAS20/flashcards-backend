@@ -37,29 +37,37 @@ public:
 
     ~SqliteTransaction() override
     {
-        if( !m_committed )
+        if( m_state == State::active )
         {
-            sqlite3_exec
-            (
-                m_database,
-                "ROLLBACK",
-                nullptr,
-                nullptr,
-                nullptr
-            );
+            (void)tryRollback();
         }
     }
 
     void commit() override
     {
         execute( m_database, "COMMIT" );
-        m_committed = true;
+        m_state = State::committed;
+    }
+
+    bool tryRollback() noexcept override
+    {
+        if( m_state == State::active && sqlite3_exec( m_database, "ROLLBACK", nullptr, nullptr, nullptr ) == SQLITE_OK )
+        {
+            m_state = State::rolledBack;
+        }
+        return m_state == State::rolledBack;
     }
 
 private:
     sqlite3                       *m_database;
     std::unique_lock< std::mutex > m_lock;
-    bool                           m_committed = false;
+    enum class State
+    {
+        active,
+        committed,
+        rolledBack
+    };
+    State m_state{ State::active };
 };
 
 } // namespace

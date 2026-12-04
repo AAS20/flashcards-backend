@@ -8,7 +8,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent / "tools"))
 
 from development import Build, DevError, PRESETS
-from dev_quality import SUITES, documentation, format_sources, lint, metrics, package
+from acceptance import Acceptance
+from toolchain_state import lock_build
+from dev_quality import SUITES, documentation, format_sources, lint, metrics, package, write_graph
 
 
 def positive(value):
@@ -48,6 +50,7 @@ def configure_parser():
         "metrics": "Summarize source readability metrics",
         "quality": "Check formatting and run static analysis",
         "docs": "Build Doxygen documentation",
+        "workflow": "List or render a compiled example workflow without starting the app",
         "acceptance": "Run the full local acceptance suite",
     }
     sub = {name: commands.add_parser(name, parents=[common], help=help_text)
@@ -63,7 +66,22 @@ def configure_parser():
     test_arguments(sub["sanitize"])
     sub["install"].add_argument("--prefix", type=Path)
     sub["install"].add_argument("--component", choices=("runtime", "development"))
+    sub["benchmark"].add_argument("--baseline")
+    sub["benchmark"].add_argument("--samples", type=positive, default=3)
+    sub["benchmark"].add_argument("--output", type=Path)
     sub["package"].add_argument("--output", type=Path)
+    sub["package"].add_argument("--overwrite", action="store_true")
+    sub["workflow"].add_argument("operation", choices=("list", "graph"))
+    sub["workflow"].add_argument("graph_name", nargs="?")
+    sub["workflow"].add_argument("--format", choices=("dot", "mermaid"), default="dot")
+    sub["workflow"].add_argument("--output", type=Path)
+
+    sub["acceptance"].add_argument("--quick", action="store_true")
+    sub["acceptance"].add_argument("--allow-partial", action="store_true")
+    sub["acceptance"].add_argument("--skip-docker", action="store_true")
+    for option in ("baseline-server", "baseline-migrations", "execution-source", "frontend", "schema-python"):
+        sub["acceptance"].add_argument(f"--{option}", type=Path)
+
     sub["format"].add_argument("--check", action="store_true")
     sub["format"].add_argument("--changed", action="store_true")
     sub["lint"].add_argument("--changed", action="store_true")
@@ -72,12 +90,13 @@ def configure_parser():
     sub["docker"].add_argument("operation", choices=("build", "run", "test", "stop"))
     sub["docker"].add_argument("--image", default="flashcards-backend:dev")
     sub["docker"].add_argument("--port", type=positive, default=8081)
+    sub["docker"].add_argument("--cache-dir", type=Path, help="Reuse a BuildKit layer cache for build or test")
     return parser
 
 
 def test_arguments(parser):
     mode = parser.add_mutually_exclusive_group()
-    for name in ("full", "failed", "list", "resume"):
+    for name in ("full", "failed", "list", "resume", "prepare-only"):
         mode.add_argument(f"--{name}", action="store_true")
     parser.add_argument("--suite")
     parser.add_argument("--name")
@@ -88,10 +107,21 @@ def docker(build):
     options = build.options
     tool = build.tool("DOCKER", "docker")
     name = "flashcards-dev"
-    if options.operation == "build":
-        build.run(tool, "build", "--tag", options.image, ".")
-    elif options.operation == "test":
-        build.run(tool, "build", "--target", "checks", ".")
+    if options.cache_dir is not None and options.operation not in {"build", "test"}:
+        raise DevError("--cache-dir is only for Docker build or test.")
+    if options.operation in {"build", "test"}:
+        target = ["--tag", options.image] if options.operation == "build" else ["--target", "checks"]
+        if options.cache_dir is None:
+            build.run(tool, "build", *target, ".")
+            return
+        cache = options.cache_dir.resolve()
+        root = Path(__file__).resolve().parent
+        if "," in str(cache) or (cache.is_relative_to(root) and not cache.is_relative_to(root / "build")):
+            raise DevError("Use a Docker cache under build/ or outside the source tree, with no comma in its path.")
+        output = ["--load"] if options.operation == "build" else []
+        restore = ["--cache-from", f"type=local,src={cache}"] if (cache / "index.json").is_file() else []
+        build.run(tool, "buildx", "build", *output, *restore, "--cache-to",
+                  f"type=local,dest={cache},mode=max", *target, ".")
     elif options.operation == "run":
         if options.port > 65535:
             raise DevError("Container host port must be within 1–65535.")
@@ -127,13 +157,6 @@ def quality(build):
     lint(build)
 
 
-def acceptance(build):
-    build.build()
-    build.test(full=True)
-    build.build("generate-openapi")
-    quality(build)
-
-
 def main():
     options = configure_parser().parse_args()
     options.dry_run = getattr(options, "dry_run", False)
@@ -141,7 +164,13 @@ def main():
     options.jobs = getattr(options, "jobs", None)
     if options.command == "sanitize":
         options.preset = options.type
-    build = Build(options)
+    if options.command in ("acceptance", "workflow") and not hasattr(options, "preset"):
+        options.preset = "workflow-sync" if options.command == "workflow" else "release"
+    try:
+        build = Build(options)
+    except DevError as error:
+        print(f"dev: {error}", file=sys.stderr)
+        return 1
 
     def rebuild():
         build.ensure_configured()
@@ -153,6 +182,28 @@ def main():
         print(build.directory / "compile_commands.json")
         print(build.directory / "flashcards-server")
 
+    def benchmark():
+        if options.baseline:
+            build.run(sys.executable, Path(__file__).resolve().parent / "tools/benchmark_builds.py",
+                      "--baseline", options.baseline, "--samples", options.samples,
+                      "--jobs", options.jobs or 3, "--output", options.output or build.directory / "benchmark")
+        else:
+            build.benchmark()
+
+    def workflow():
+        if options.operation == "list" and (options.graph_name or options.output):
+            raise DevError("Workflow list does not accept a graph name or output path.")
+        if options.operation == "graph" and not options.graph_name:
+            raise DevError("Supply the name of the graph; use workflow list to see names.")
+        build.build("flashcards-workflow-inspect")
+        args = [build.directory / "flashcards-workflow-inspect", options.operation]
+        if options.operation == "graph":
+            args.extend((options.graph_name, options.format))
+        response = build.run(*args, capture=bool(options.output))
+        if not options.output or options.dry_run:
+            return
+        write_graph(options.output, response)
+
     actions = {
         "doctor": build.doctor, "configure": build.configure,
         "build": lambda: build.build(options.target), "rebuild": rebuild, "clean": build.clean,
@@ -160,13 +211,19 @@ def main():
         "ide": ide, "openapi": lambda: build.build("generate-openapi"),
         "sanitize": lambda: build.test(full=True), "install": build.install,
         "package": lambda: package(build), "docker": lambda: docker(build),
-        "benchmark": build.benchmark, "format": lambda: format_sources(build),
+        "benchmark": benchmark, "format": lambda: format_sources(build),
         "lint": lambda: lint(build), "metrics": lambda: metrics(build),
-        "quality": lambda: quality(build), "docs": lambda: documentation(build),
-        "acceptance": lambda: acceptance(build),
+        "quality": lambda: quality(build), "docs": lambda: documentation(build), "workflow": workflow,
+        "acceptance": lambda: Acceptance(build).run(),
     }
     try:
-        actions[options.command]()
+        build_commands = {"doctor", "configure", "build", "rebuild", "clean", "test", "run", "debug",
+                          "ide", "openapi", "sanitize", "install", "benchmark", "lint", "quality", "package", "workflow"}
+        if options.command in build_commands:
+            with lock_build(build, DevError):
+                actions[options.command]()
+        else:
+            actions[options.command]()
         return 0
     except (DevError, OSError) as error:
         print(f"dev: {error}", file=sys.stderr)

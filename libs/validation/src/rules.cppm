@@ -11,6 +11,8 @@ module;
 
 export module validation:rules;
 import :text;
+import :groups;
+import reflection;
 
 namespace validation
 {
@@ -29,12 +31,8 @@ template< typename T >
 concept Number = ( std::integral< std::remove_cvref_t< T > > || std::floating_point< std::remove_cvref_t< T > > ) &&
                  !std::same_as< std::remove_cvref_t< T >, bool >;
 
-template< info Entity >
-inline constexpr auto rules = std::define_static_array( annotations_of( dealias( Entity ) ) );
-
 template< typename T >
-inline constexpr auto fields =
-    std::define_static_array( nonstatic_data_members_of( ^^T, access_context::unprivileged() ) );
+inline constexpr auto fields = std::define_static_array( reflection::publicFields< T >() );
 
 template< typename T >
 struct IsOptional : std::false_type
@@ -129,7 +127,7 @@ void apply
     Options          options
 )
 {
-    constexpr auto kind = remove_cv( type_of( Annotation ) );
+    constexpr auto kind = typeOfRule( Annotation );
     const auto     fail = [&]
     (
         std::string_view code,
@@ -300,7 +298,7 @@ void apply_rules
     [[maybe_unused]] Options options
 )
 {
-    template for( constexpr auto annotation : rules< Entity > )
+    template for( constexpr auto annotation : normalizedRules< Entity > )
     {
         if( !options.fail_fast || errors.empty() )
         {
@@ -312,20 +310,12 @@ void apply_rules
 template< info Field >
 consteval info pathAnnotation()
 {
-    info label{};
-    for( const auto annotation : rules< Field > )
+    const auto matches = reflection::templateAnnotationFamily( Field, ^^PathName );
+    if( matches.size() > 1 )
     {
-        const auto type = remove_cv( type_of( annotation ) );
-        if( has_template_arguments( type ) && template_of( type ) == ^^PathName )
-        {
-            if( label != info{} )
-            {
-                throw "validation: duplicate PathName annotation";
-            }
-            label = annotation;
-        }
+        throw "validation: duplicate PathName annotation";
     }
-    return label;
+    return matches.empty() ? info{} : matches.front();
 }
 
 template< info Field >
@@ -392,6 +382,30 @@ std::expected< void, Errors > validate
         errors,
         options
     );
+    if( !errors.empty() )
+    {
+        return std::unexpected( std::move( errors ) );
+    }
+    return {};
+}
+
+template< typename Group, typename T >
+std::expected< void, Errors > validateValue
+(
+    T &value,
+    std::string_view path = {},
+    Options options = {}
+)
+{
+    Errors                errors;
+    static constexpr auto selected = normalizedGroupRules< Group >;
+    template for( constexpr auto rule : selected )
+    {
+        if( !options.fail_fast || errors.empty() )
+        {
+            detail::apply< rule >( value, path, errors, options );
+        }
+    }
     if( !errors.empty() )
     {
         return std::unexpected( std::move( errors ) );

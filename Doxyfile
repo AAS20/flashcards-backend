@@ -1,5 +1,11 @@
 PROJECT_NAME = "Flashcards C++26"
-INPUT = src libs docs/architecture.md docs/development.md
+INPUT = src libs docs/architecture.md docs/development.md \
+        docs/source-navigation.md docs/errors.md docs/consumer-scenarios.ru.md \
+        docs/workflows.md docs/create-deck-walkthrough.ru.md \
+        docs/automation-build-performance.md docs/automation-source-delta.ru.md \
+        docs/public-api-map.ru.md docs/automation-decisions.md docs/execution-checkpoint.md \
+        docs/automation-acceptance.ru.md docs/legacy-regression.ru.md docs/legacy-stabilization-regression.ru.md
+USE_MDFILE_AS_MAINPAGE = docs/source-navigation.md
 FILE_PATTERNS = *.cpp *.cppm *.md
 EXTENSION_MAPPING = cppm=C++
 RECURSIVE = YES

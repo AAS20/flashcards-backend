@@ -7,6 +7,9 @@ module;
 #include <filesystem>
 #include <mutex>
 #include <memory>
+#include <meta>
+#include <optional>
+#include <type_traits>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,6 +17,7 @@ module;
 
 module flashcards.infrastructure.sqlite:statement;
 import flashcards.application.requests;
+import sqlite_mapping;
 
 namespace flashcards::storage
 {
@@ -56,104 +60,81 @@ void execute
     check( sqlite3_exec( database, sql, nullptr, nullptr, nullptr ) );
 }
 
+[[noreturn]]
+void fail( const sql::Issue &issue )
+{
+    if( issue.code == sql::Code::native )
+    {
+        fail( issue.extended );
+    }
+    throw StorageFailure( ErrorCode::internal, "Invalid storage statement shape or value" );
+}
+
+template< typename T >
+T requireSql( sql::Result< T > result )
+{
+    if( !result )
+    {
+        fail( result.error() );
+    }
+    if constexpr( !std::is_void_v< T > )
+    {
+        return std::move( *result );
+    }
+}
+
 class Statement
 {
 public:
-    Statement
-    (
-        sqlite3    *database,
-        const char *sql
-    )
+    Statement( sqlite3 *database, const char *sql )
+        : m_statement( prepare( database, sql ) )
+        , m_view( m_statement.get() )
     {
-        sqlite3_stmt *prepared = nullptr;
-        const auto    code     = sqlite3_prepare_v2( database, sql, -1, &prepared, nullptr );
-        m_statement.reset( prepared );
-        check( code );
     }
 
-    void bind
-    (
-        int index,
-        Id  value
-    )
+    template< typename... Arguments >
+    void bindAll( const Arguments &...arguments )
     {
-        check( sqlite3_bind_int64( m_statement.get(), index, value ) );
+        requireSql( m_view.bindAll( arguments... ) );
     }
 
-    void bind
-    (
-        int              index,
-        std::string_view value
-    )
+    template< typename Parameters >
+    void bindNamed( const Parameters &parameters )
     {
-        check( sqlite3_bind_text64
-        (
-            m_statement.get(),
-            index,
-            value.empty() ? "" : value.data(),
-            value.size(),
-            SQLITE_TRANSIENT,
-            SQLITE_UTF8
-        ) );
-    }
-
-    Id integer( int column ) const
-    {
-        return sqlite3_column_int64( m_statement.get(), column );
-    }
-
-    std::string text( int column ) const
-    {
-        const auto *bytes = reinterpret_cast< const char * >( sqlite3_column_text( m_statement.get(), column ) );
-        if( !bytes )
-        {
-            throw StorageFailure( ErrorCode::internal, "Missing text value" );
-        }
-        return std::string( bytes, sqlite3_column_bytes( m_statement.get(), column ) );
-    }
-
-    bool isNull( int column ) const
-    {
-        return sqlite3_column_type( m_statement.get(), column ) == SQLITE_NULL;
-    }
-
-    bool step()
-    {
-        const auto code = sqlite3_step( m_statement.get() );
-        if( code == SQLITE_ROW )
-        {
-            return true;
-        }
-        if( code == SQLITE_DONE )
-        {
-            return false;
-        }
-        fail( code );
+        requireSql( m_view.bindNamed( parameters ) );
     }
 
     void finish()
     {
-        if( step() )
-        {
-            throw StorageFailure( ErrorCode::internal, "Unexpected storage row" );
-        }
+        requireSql( sql::execute( m_view ) );
     }
 
-    template< typename Read >
-    auto many( Read read )
+    template< typename Row >
+    auto many()
     {
-        std::vector< std::invoke_result_t< Read, const Statement & > > rows;
-        while( step() )
-        {
-            rows.push_back( read( *this ) );
-        }
-        return rows;
+        return requireSql( sql::many< Row >( m_view ) );
+    }
+    template< typename Row >
+    auto one()
+    {
+        return requireSql( sql::optional< Row >( m_view ) );
+    }
+    template< typename Row >
+    auto required()
+    {
+        return requireSql( sql::one< Row >( m_view ) );
     }
 
+    Id integer( int column ) const
+    {
+        return requireSql( sql::readColumn< Id >( m_view, column ) );
+    }
+
+    // Existing PRAGMA/health scalar helpers remain explicitly positional.
     template< typename Read >
     auto one( Read read ) -> std::optional< std::invoke_result_t< Read, const Statement & > >
     {
-        if( !step() )
+        if( !requireSql( m_view.step() ) )
         {
             return std::nullopt;
         }
@@ -181,8 +162,23 @@ private:
             sqlite3_finalize( statement );
         }
     };
+    using Handle = std::unique_ptr< sqlite3_stmt, Finalize >;
 
-    std::unique_ptr< sqlite3_stmt, Finalize > m_statement;
+    static Handle prepare
+    (
+        sqlite3    *database,
+        const char *sql
+    )
+    {
+        sqlite3_stmt *prepared = nullptr;
+        const auto    code     = sqlite3_prepare_v2( database, sql, -1, &prepared, nullptr );
+        Handle        guard( prepared );
+        check( code );
+        return guard;
+    }
+
+    Handle             m_statement;
+    sql::StatementView m_view;
 };
 
 } // namespace flashcards::storage

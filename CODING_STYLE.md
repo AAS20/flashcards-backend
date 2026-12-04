@@ -54,3 +54,9 @@ As a review signal, `./dev metrics` lists files over 350 physical lines and
 separately reports nonblank totals and approximate branch keyword counts.
 
 [Reference KDE Frameworks coding style](https://develop.kde.org/docs/getting-started/kde-frameworks/coding-style/)
+
+При работе с декларативными графами используйте короткие именованные
+преобразования, сохраняйте обработку ошибок в явных областях.
+Не скрывайте привязку зависимостей или переход между планировщиками
+в универсальном адаптере. Сначала фиксируйте проверяемый контракт,
+затем переносите однообразный код в библиотеку.

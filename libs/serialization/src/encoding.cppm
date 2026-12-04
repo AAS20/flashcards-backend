@@ -132,8 +132,7 @@ Result< Value > encode
     }
     else if constexpr( std::floating_point< T > )
     {
-        const auto converted = static_cast< double >( value );
-        if( !std::isfinite( converted ) )
+        if( !std::isfinite( value ) )
         {
             return fail
             (
@@ -144,7 +143,19 @@ Result< Value > encode
                 "Non-finite number"
             );
         }
-        return Value( converted );
+        constexpr auto limit = std::numeric_limits< double >::max();
+        if( value < -limit || value > limit )
+        {
+            return fail
+            (
+                Code::range,
+                path,
+                "finite number representable as double",
+                "out of range",
+                "Number exceeds the JSON real range"
+            );
+        }
+        return Value( static_cast< double >( value ) );
     }
     else if constexpr( std::same_as< T, std::string > || std::same_as< T, std::string_view > )
     {

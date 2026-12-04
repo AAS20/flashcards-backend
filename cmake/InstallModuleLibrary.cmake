@@ -3,8 +3,12 @@ include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 function(flashcards_install_module_library library)
+    set(package_dependencies "")
+    foreach(dependency IN LISTS ARGN)
+        string(APPEND package_dependencies "find_dependency(${dependency} 0.2 CONFIG)\n")
+    endforeach()
     set(destination "${CMAKE_INSTALL_LIBDIR}/cmake/${library}")
-    install(TARGETS ${library}::${library} EXPORT ${library}Targets
+    install(TARGETS ${library} EXPORT ${library}Targets
         ARCHIVE COMPONENT development
         FILE_SET CXX_MODULES DESTINATION "${CMAKE_INSTALL_DATADIR}/${library}/modules" COMPONENT development)
     install(EXPORT ${library}Targets

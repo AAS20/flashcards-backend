@@ -1,6 +1,7 @@
 include_guard(GLOBAL)
 
 function(expect_compile_failure name library source definition diagnostic)
+    get_filename_component(source "${source}" ABSOLUTE BASE_DIR "${CMAKE_CURRENT_SOURCE_DIR}")
     add_executable(${name} EXCLUDE_FROM_ALL "${source}")
     target_link_libraries(${name} PRIVATE ${library})
     target_compile_definitions(${name} PRIVATE "CASE=${definition}")

@@ -1,5 +1,11 @@
+module;
+
+#include <expected>
+#include <type_traits>
+#include <utility>
+
 export module flashcards.application;
-import std;
+import flashcards.application.error_conversion;
 export import flashcards.application.requests;
 import flashcards.application.registry;
 import flashcards.application.behaviors;
@@ -30,8 +36,7 @@ public:
         }
         catch( const StorageFailure &error )
         {
-            const auto code = std::is_same_v< Request, Health > ? ErrorCode::unavailable : error.kind;
-            return std::unexpected( application::storageError( code ) );
+            return std::unexpected( application::storageFailureError( error, std::is_same_v< Request, Health > ) );
         }
         catch( ... )
         {

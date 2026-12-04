@@ -1,8 +1,12 @@
 # Serialization
 
+For standalone configuration, install the [reflection package](../reflection/README.md)
+first and pass its installation directory as `-DCMAKE_PREFIX_PATH=…`. The
+monorepo provides the dependency directly.
+
 Configure the independent CMake target with
 `cmake -S libs/serialization -B build/serialization -G Ninja`.
-Build and run CTest. Include <json/json.h> and <meta> and import
+Build and run CTest. Include `<json/json.h>` and `<meta>` and import
 serialization. The library maps typed values to JsonCpp without
 implementing a parser.
 

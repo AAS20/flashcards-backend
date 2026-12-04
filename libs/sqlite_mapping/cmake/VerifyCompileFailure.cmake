@@ -1,0 +1,10 @@
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${BUILD_DIR}" --target "${TARGET}"
+    RESULT_VARIABLE status OUTPUT_VARIABLE output ERROR_VARIABLE error)
+if(status EQUAL 0)
+    message(FATAL_ERROR "Unexpected compilation success: ${TARGET}")
+endif()
+string(FIND "${output}\n${error}" "${DIAGNOSTIC}" matched)
+if(matched EQUAL -1)
+    message(FATAL_ERROR "Compilation did not fail for the expected reason: ${DIAGNOSTIC}\n${output}\n${error}")
+endif()
+message(STATUS "Observed expected diagnostic: ${DIAGNOSTIC}")

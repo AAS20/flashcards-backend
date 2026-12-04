@@ -1,4 +1,5 @@
 module;
+#include <meta>
 #include <type_traits>
 
 export module cqrs:policies;
@@ -10,15 +11,117 @@ template< typename... Requests >
 struct Catalog
 {
 };
+struct Command
+{
+};
+struct Query
+{
+};
+struct Notification
+{
+};
+
 template< typename Request >
+struct RequestTraits
+{
+    static constexpr bool command = !std::meta::annotations_of_with_type( ^^Request, ^^Command ).empty();
+    static constexpr bool query   = !std::meta::annotations_of_with_type( ^^Request, ^^Query ).empty();
+    static_assert( !( command && query ), "cqrs: conflicting message annotations" );
+    static constexpr bool writes = []
+    {
+        if constexpr( requires { Request::writes; } )
+        {
+            static_assert
+            (
+                !( command || query ) || Request::writes == command,
+                "cqrs: request marker and legacy writes disagree"
+            );
+            return Request::writes;
+        }
+        else
+        {
+            static_assert( command || query, "cqrs: request write semantics are not declared" );
+            return command;
+        }
+    }();
+};
+
+template< std::meta::info... Roots >
+struct Discovery
+{
+};
+
+template< auto... Values >
+struct DefaultPolicies
+{
+};
+template< typename... Types >
+struct RequiredPolicies
+{
+};
+template< typename... Types >
+struct AllowedOptOut
+{
+};
+template< typename Policy >
+struct Disable
+{
+};
+
+template
+<
+    typename Defaults = DefaultPolicies<>,
+    typename Required = RequiredPolicies<>,
+    typename OptOut   = AllowedOptOut<>
+>
+struct PolicySettings
+{
+};
+
+template
+<
+    typename Context,
+    typename Roots,
+    typename PolicyConfig = PolicySettings<>,
+    typename Dependencies = void
+>
+struct Configuration
+{
+};
+
+template< typename Request = void >
 struct Handler
 {
 };
-template< typename Event >
+/// Provider-neutral classification. A synchronous mediator rejects this marker.
+template< typename Request = void >
+struct SenderHandler
+{
+};
+
+/// Provider-free workflow binding; handled only by an explicitly selected registry mode.
+template< typename Request >
+struct Workflow
+{
+};
+template< typename Event = void >
 struct NotificationHandler
 {
 };
+template< typename Event = void >
+struct SenderNotificationHandler
+{
+};
+struct IndependentSubscriber
+{
+};
+
 struct Behavior
+{
+    int priority;
+};
+template< typename Policy >
+struct BehaviorFor
 {
     int priority;
 };
@@ -96,7 +199,7 @@ struct RetryBehavior
     {
         constexpr bool retry_safe = []
         {
-            if constexpr( !Request::writes )
+            if constexpr( !RequestTraits< Request >::writes )
             {
                 return true;
             }

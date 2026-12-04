@@ -10,72 +10,49 @@ import flashcards.application.requests;
 export namespace flashcards::handlers::decks
 {
 
-[[
-    = cqrs::Handler< Health >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< void > checkHealth
 (
-    application::Context &context,
+    Repository &repository,
     const Health &
 )
 {
-    auto &repository = context.repository;
     repository.checkHealth();
     return {};
 }
 
-[[
-    = cqrs::Handler< ListDecks >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< std::vector< Deck > > listDecks
 (
-    application::Context &context,
+    Repository &repository,
     const ListDecks &
 )
 {
-    auto &repository = context.repository;
     return repository.listDecks();
 }
 
-[[
-    = cqrs::Handler< CreateDeck >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< Deck > createDeck
 (
-    application::Context &context,
-    const CreateDeck     &request
+    Repository &repository,
+    const CreateDeck &,
+    const application::DeckPreparation &preparation
 )
 {
-    auto &repository = context.repository;
-    return repository.insertDeck( request.name, request.description );
+    if( !preparation.value )
+    {
+        return std::unexpected( application::storageError( ErrorCode::internal ) );
+    }
+    return repository.insertDeck( preparation.value->name.get(), preparation.value->description.get() );
 }
 
-[[
-    = cqrs::Handler< GetDeck >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< Deck > getDeck
 (
-    application::Context &context,
-    const GetDeck        &request
+    Repository    &repository,
+    const GetDeck &request
 )
 {
-    auto &repository = context.repository;
     if( auto deck = repository.findDeck( request.id ) )
     {
         return std::move( *deck );
@@ -83,41 +60,33 @@ Result< Deck > getDeck
     return application::deckMissing();
 }
 
-[[
-    = cqrs::Handler< UpdateDeck >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< Deck > updateDeck
 (
-    application::Context &context,
-    const UpdateDeck     &request
+    Repository                         &repository,
+    const UpdateDeck                   &request,
+    const application::DeckPreparation &preparation
 )
 {
-    auto &repository = context.repository;
-    if( auto deck = repository.replaceDeck( request.id, request.name, request.description ) )
+    if( !preparation.value )
+    {
+        return std::unexpected( application::storageError( ErrorCode::internal ) );
+    }
+    if( auto deck =
+            repository.replaceDeck( request.id, preparation.value->name.get(), preparation.value->description.get() ) )
     {
         return std::move( *deck );
     }
     return application::deckMissing();
 }
 
-[[
-    = cqrs::Handler< DeleteDeck >{},
-    = cqrs::Logged{},
-    = cqrs::Measured{},
-    = cqrs::Validated{},
-    = cqrs::Transactional{}
-]]
+[[= cqrs::Handler<>{}]]
 Result< void > deleteDeck
 (
-    application::Context &context,
-    const DeleteDeck     &request
+    Repository       &repository,
+    const DeleteDeck &request
 )
 {
-    auto &repository = context.repository;
     if( repository.removeDeck( request.id ) )
     {
         return {};

@@ -442,6 +442,42 @@ class Source:
             if signature:
                 self.align_parameters(fields)
 
+    def designated(self, opener, closer):
+        """Lay out unambiguous .name = value lists without modifying comments or raw tokens."""
+        if self.spellings[opener + 1:opener + 2] != [b"."]:
+            return
+        separators = self.arguments(opener, closer)
+        bounds = [opener, *separators, closer]
+        fields = []
+        for left, end in zip(bounds, bounds[1:]):
+            start = left + 1
+            if start == end and end == closer:
+                continue  # preserve a trailing comma
+            if (start + 3 >= end or self.spellings[start] != b"."
+                    or self.tokens[start + 1].kind != b"raw_identifier"
+                    or self.spellings[start + 2] != b"="):
+                return
+            fields.append((start, end))
+        if not fields or any(t.kind == b"comment" for t in self.tokens[opener:closer]):
+            return
+        if any(line in self.protected_lines for line in range(self.tokens[opener].line, self.tokens[closer].line + 1)):
+            return
+        if len(fields) < 3 and all(end == start + 4 for start, end in fields):
+            return
+        indent = self.indent(opener)
+        self.newline(opener, indent)
+        self.newline(closer, indent)
+        max_name = max(self.width(self.spellings[start + 1]) for start, _ in fields)
+        # Keep small adjacent groups readable. Do not pad dozens of entries or overflow long expressions.
+        align = len(fields) <= 8 and all(
+            b"\n" not in self.text(start + 3, end) and
+            len(indent + INDENT) + max_name + self.width(self.text(start + 3, end)) + 5 <= LINE_LIMIT
+            for start, end in fields)
+        for start, _ in fields:
+            self.newline(start, indent + INDENT)
+            gap = max_name - self.width(self.spellings[start + 1]) + 1 if align else 1
+            self.replace_gap(start + 2, b" " * gap)
+
     def render(self):
         for index, spelling in enumerate(self.spellings):
             if spelling == b"[":
@@ -453,6 +489,8 @@ class Source:
                     self.template_declaration(index)
                 else:
                     self.alias_template(index)
+            elif spelling == b"{" and index in self.pairs:
+                self.designated(index, self.pairs[index])
             elif spelling == b"(" and index in self.pairs:
                 self.parentheses(index, self.pairs[index])
 
