@@ -125,11 +125,14 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory docs/site
 - [Backend](https://github.com/AAS20/flashcards-backend) — [Actions](https://github.com/AAS20/flashcards-backend/actions) · [Swagger UI](https://aas20.github.io/flashcards-backend/).
 - [Frontend](https://github.com/AAS20/flashcards-frontend) — [Actions](https://github.com/AAS20/flashcards-frontend/actions) · [сайт](https://aas20.github.io/flashcards-frontend/).
 
-Оба репозитория используют GitHub Actions как источник Pages. Backend
-проверяет сборку C++26, OpenAPI и CTest на Pull Request. Основная ветка
-публикует образ с тегами `latest` и SHA после smoke-теста. Frontend
-выполняет Vitest, ESLint, TypeScript и сборку Vite. Основная ветка
-публикует `dist`. Права записи выдаются заданиям публикации.
+Оба репозитория используют GitHub Actions как источник Pages. В backend
+на Pull Request запускаются юнит-тесты с кэшем сборки. После обновления
+`main` workflow также собирает Docker-образ, проверяет запуск и сохранение
+данных и только затем публикует его в GHCR с тегами коммита и `latest`.
+После публикации образа workflow выкладывает Swagger UI из `docs/site`.
+В настройках Pages источником должен быть GitHub Actions, а пакет GHCR
+должен скачиваться без авторизации. Frontend выполняет Vitest, ESLint,
+TypeScript и сборку Vite; основная ветка публикует `dist`.
 
 ## Подключение при защите
 

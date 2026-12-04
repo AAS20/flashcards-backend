@@ -39,3 +39,85 @@ jobs:
           name: flashcards-ctest
           path: ci-evidence
           if-no-files-found: error
+
+  publish-image:
+    name: Smoke test and publish GHCR image
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4.3.0
+      - name: Set image name
+        id: image
+        shell: bash
+        run: printf 'name=ghcr.io/%s/flashcards-backend\n' "${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_OUTPUT"
+      - name: Build and load the release image
+        uses: docker/build-push-action@v7.4.0
+        with:
+          context: .
+          target: runtime
+          load: true
+          no-cache-filters: checks
+          cache-from: type=gha,scope=flashcards-backend-release-amd64
+          cache-to: type=gha,scope=flashcards-backend-release-amd64,mode=max,ignore-error=true
+          tags: |
+            ${{ steps.image.outputs.name }}:${{ github.sha }}
+            ${{ steps.image.outputs.name }}:latest
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+      - name: Smoke test startup and volume
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: bash scripts/smoke_image.sh "$IMAGE:$GITHUB_SHA"
+      - name: Publish the image that passed the smoke test
+        shell: bash
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:latest"
+
+  prepare-pages:
+    name: Prepare Swagger UI
+    needs: publish-image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the static documentation files
+        run: |
+          test -s docs/site/index.html
+          test -s docs/site/swagger-init.js
+          test -s docs/site/openapi.yaml
+      - uses: actions/upload-pages-artifact@v4.0.0
+        with:
+          path: docs/site
+
+  deploy-pages:
+    name: Publish Swagger UI on Pages
+    needs: prepare-pages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1
